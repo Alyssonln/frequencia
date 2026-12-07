@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<!--
+  PROTÓTIPO DESCARTÁVEL — não é código de produção.
+  Pergunta: como deve ser e se comportar a tela de marcação (grade mensal, Dias em aberto, marcação em lote)?
+  Três variantes na mesma página, trocadas por ?variant=A|B|C ou pela barra flutuante (← →).
+  O programa real será WPF; aqui é só HTML para reagir ao layout. Dados em memória, recarregar zera tudo.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PROTÓTIPO — Ata de frequência</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px "Segoe UI", system-ui, sans-serif; background: #e9ecef; color: #212529; }
+  .window { margin: 16px auto 90px; width: min(1400px, calc(100vw - 32px)); background: #fff; border: 1px solid #adb5bd; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  .titlebar { background: #1f3b5a; color: #fff; padding: 6px 12px; font-size: 13px; display: flex; justify-content: space-between; }
+  .toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #dee2e6; background: #f8f9fa; flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid #adb5bd; background: #fff; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #e9ecef; }
+  button.primary { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  button.primary:hover { background: #195ac0; }
+  .status { font-size: 12px; color: #495057; padding: 6px 12px; border-top: 1px solid #dee2e6; background: #f8f9fa; display: flex; gap: 20px; }
+  .badge { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #dc3545; color: #fff; font-size: 11px; text-align: center; }
+  .badge.zero { background: #198754; }
+  /* tipos */
+  .t-T { background: #d1e7dd; color: #0f5132; } .t-F { background: #cfe2ff; color: #084298; }
+  .t-X { background: #f8d7da; color: #842029; } .t-A { background: #ffe5d0; color: #8a3b00; }
+  .t-V { background: #e2d9f3; color: #432874; } .t-H { background: #dee2e6; color: #343a40; }
+  .open { background: repeating-linear-gradient(45deg, #fff3cd, #fff3cd 4px, #ffe69c 4px, #ffe69c 8px); }
+  .sunday { background: #f1f3f5; }
+  .na { background: #f8f9fa; color: #ced4da; }
+  .legend { display: flex; gap: 10px; font-size: 12px; flex-wrap: wrap; }
+  .legend span { padding: 1px 6px; border-radius: 3px; }
+  /* editor */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal { background: #fff; padding: 16px; border-radius: 6px; width: 420px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .modal h3 { margin: 0 0 4px; } .modal .sub { color: #6c757d; margin-bottom: 12px; }
+  .typebtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .typebtns button { padding: 8px; border: 2px solid transparent; }
+  .typebtns button.sel { border-color: #212529; font-weight: 600; }
+  textarea, input, select { font: inherit; width: 100%; padding: 5px; border: 1px solid #adb5bd; border-radius: 4px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  label.chk { display: flex; gap: 6px; align-items: center; margin: 6px 0 10px; } label.chk input { width: auto; }
+  /* switcher */
+  #switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; border-radius: 999px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 100; font-size: 13px; }
+  #switcher button { background: #333; color: #fff; border: none; border-radius: 999px; width: 30px; height: 30px; padding: 0; }
+  #switcher .lbl { min-width: 260px; text-align: center; } #switcher .st { color: #adb5bd; font-size: 11px; border-left: 1px solid #444; padding-left: 10px; max-width: 360px; }
+
+  /* Variante A — planilha */
+  .gridwrap { overflow: auto; max-height: 62vh; }
+  table.grid { border-collapse: collapse; font-size: 12px; }
+  table.grid th, table.grid td { border: 1px solid #dee2e6; text-align: center; }
+  table.grid th { background: #f8f9fa; position: sticky; top: 0; z-index: 2; padding: 3px 0; font-weight: 600; }
+  table.grid th.today { background: #1f6feb; color: #fff; }
+  table.grid td.name, table.grid th.name { position: sticky; left: 0; background: #fff; text-align: left; padding: 4px 8px; min-width: 150px; z-index: 3; }
+  table.grid td.cell { width: 34px; height: 30px; cursor: pointer; position: relative; font-weight: 600; }
+  table.grid td.cell:hover { outline: 2px solid #1f6feb; outline-offset: -2px; }
+  td.cell .plus { position: absolute; top: 0; right: 2px; font-size: 10px; color: #0f5132; }
+  td.cell .obs { position: absolute; bottom: 0; right: 0; width: 0; height: 0; border-left: 7px solid transparent; border-bottom: 7px solid #dc3545; }
+  table.grid td.sum { padding: 0 6px; font-size: 11px; white-space: nowrap; background: #fcfcfd; }
+  .dow { font-weight: 400; font-size: 10px; display: block; color: inherit; opacity: .7; }
+
+  /* Variante B — dia a dia */
+  .b-layout { display: grid; grid-template-columns: 290px 1fr; min-height: 560px; }
+  .b-side { border-right: 1px solid #dee2e6; padding: 12px; background: #fbfbfc; }
+  .minical { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; font-size: 12px; }
+  .minical div { text-align: center; padding: 6px 0; border-radius: 4px; position: relative; cursor: pointer; }
+  .minical .h { font-weight: 600; cursor: default; color: #6c757d; }
+  .minical .sel { background: #1f6feb; color: #fff; }
+  .minical .dot::after { content: ""; position: absolute; bottom: 2px; left: 50%; margin-left: -3px; width: 6px; height: 6px; border-radius: 50%; background: #dc3545; }
+  .minical .fut { color: #adb5bd; }
+  .b-main { padding: 14px 18px; }
+  .b-main h2 { margin: 0 0 4px; } .b-main .sub { color: #6c757d; margin-bottom: 12px; }
+  .daylist .emp { display: grid; grid-template-columns: 180px 1fr 230px; gap: 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid #f1f3f5; }
+  .daylist .emp.pend { background: #fff8e1; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg button { padding: 5px 9px; font-size: 12px; border: 1px solid #ced4da; }
+  .seg button.on { border: 2px solid #212529; font-weight: 600; }
+  .emp input.obsin { font-size: 12px; }
+  .pendlist { font-size: 12px; margin-top: 14px; } .pendlist li { cursor: pointer; margin: 2px 0; } .pendlist li:hover { text-decoration: underline; }
+
+  /* Variante C — por funcionário */
+  .c-layout { display: grid; grid-template-columns: 240px 1fr 260px; min-height: 580px; }
+  .c-emps { border-right: 1px solid #dee2e6; }
+  .c-emps div.e { padding: 10px 12px; border-bottom: 1px solid #f1f3f5; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  .c-emps div.e.sel { background: #e7f1ff; border-left: 4px solid #1f6feb; }
+  .c-emps div.e .small { font-size: 11px; color: #6c757d; display: block; }
+  .c-main { padding: 12px 16px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; user-select: none; }
+  .cal .h { font-weight: 600; text-align: center; color: #6c757d; padding: 4px; }
+  .cal .d { min-height: 74px; border: 1px solid #dee2e6; border-radius: 4px; padding: 4px 6px; cursor: pointer; font-size: 12px; position: relative; }
+  .cal .d .n { font-weight: 600; } .cal .d .ty { display: block; margin-top: 6px; font-weight: 600; }
+  .cal .d .o { display: block; font-size: 11px; color: #495057; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal .d.pick { outline: 3px solid #1f6feb; outline-offset: -3px; }
+  .cal .d.blank { border: none; cursor: default; }
+  .c-sum { border-left: 1px solid #dee2e6; padding: 12px; background: #fbfbfc; font-size: 13px; }
+  .c-sum table { width: 100%; border-collapse: collapse; } .c-sum td { padding: 3px 0; border-bottom: 1px solid #f1f3f5; }
+  .c-sum td:last-child { text-align: right; font-weight: 600; }
+  .selbar { margin-top: 10px; padding: 8px; background: #e7f1ff; border-radius: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar"><span>Ata de frequência — <b>PROTÓTIPO</b></span><span>_ ☐ ✕</span></div>
+  <div id="app"></div>
+  <div class="status" id="status"></div>
+</div>
+<div id="modal"></div>
+<div id="switcher">
+  <button id="prev" title="Variante anterior (←)">◀</button>
+  <span class="lbl" id="vlabel"></span>
+  <button id="next" title="Próxima variante (→)">▶</button>
+  <span class="st" id="vstate"></span>
+</div>
+
+<script>
+// ---------- dados em memória ----------
+const TODAY = new Date(2026, 11, 7); // seg 07/12/2026
+const TYPES = { T: "Trabalhado", F: "Folga", X: "Falta", A: "Atestado", V: "Férias", H: "Feriado" };
+const DOW = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const MONTHS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const emps = [
+  { id: 1, nome: "Ana Souza", cargo: "Vendedora", adm: "2024-03-01", desl: null },
+  { id: 2, nome: "Bruno Lima", cargo: "Estoquista", adm: "2023-08-15", desl: null },
+  { id: 3, nome: "Carla Dias", cargo: "Caixa", adm: "2026-12-03", desl: null },
+  { id: 4, nome: "Diego Alves", cargo: "Motorista", adm: "2025-01-10", desl: null },
+  { id: 5, nome: "Elisa Rocha", cargo: "Vendedora", adm: "2022-05-02", desl: "2026-12-04" },
+  { id: 6, nome: "Fábio Nunes", cargo: "Gerente", adm: "2021-02-01", desl: null },
+];
+const rec = {}; // "empId|yyyy-mm-dd" -> {t, extra, obs}
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const key = (e, d) => `${e}|${typeof d === "string" ? d : iso(d)}`;
+function seed() {
+  for (let day = 1; day <= 30; day++) {
+    const d = new Date(2026, 10, day);
+    emps.forEach(e => { if (d.getDay() !== 0 && active(e, d)) rec[key(e.id, d)] = { t: "T" }; });
+  }
+  [1,2,3,4,5].forEach(day => emps.forEach(e => { const d = new Date(2026, 11, day); if (active(e, d)) rec[key(e.id, d)] = { t: "T" }; }));
+  rec[key(1, "2026-12-02")] = { t: "T", obs: "Atraso: chegou 08:10" };
+  rec[key(2, "2026-12-04")] = { t: "F", obs: "Folga pelo sábado 28/11" };
+  rec[key(2, "2026-11-29")] = { t: "T", extra: true, obs: "Inventário" };
+  rec[key(4, "2026-12-03")] = { t: "A" };
+  delete rec[key(4, "2026-12-05")]; delete rec[key(6, "2026-12-01")]; delete rec[key(3, "2026-12-04")];
+  rec[key(6, "2026-11-20")] = { t: "H" };
+}
+function active(e, d) { const s = iso(d); return s >= e.adm && (!e.desl || s <= e.desl); }
+function isOpen(e, d) { return d <= TODAY && d.getDay() !== 0 && active(e, d) && !rec[key(e.id, d)]; }
+function allOpen() {
+  const out = [];
+  for (let d = new Date(2026, 10, 1); d <= TODAY; d.setDate(d.getDate()+1))
+    emps.forEach(e => { if (isOpen(e, d)) out.push({ e, d: new Date(d) }); });
+  return out;
+}
+function daysOf(y, m) { const n = new Date(y, m+1, 0).getDate(); return Array.from({length: n}, (_, i) => new Date(y, m, i+1)); }
+function summary(e, y, m) {
+  const s = { T: 0, extra: 0, F: 0, X: 0, A: 0, V: 0, H: 0, open: 0 };
+  daysOf(y, m).forEach(d => { const r = rec[key(e.id, d)]; if (r) { s[r.t]++; if (r.extra) s.extra++; } else if (isOpen(e, d)) s.open++; });
+  return s;
+}
+let lastAction = "dados de exemplo carregados";
+const fmt = d => `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+
+// ---------- ações (iguais nas 3 variantes) ----------
+function setRec(eid, d, r) { if (r) rec[key(eid, d)] = r; else delete rec[key(eid, d)]; }
+function batchTodosHoje(d) {
+  let n = 0; emps.forEach(e => { if (active(e, d) && !rec[key(e.id, d)]) { setRec(e.id, d, { t: "T" }); n++; } });
+  lastAction = `lote: ${n} marcados como Trabalhado em ${fmt(d)} (os já marcados não mudaram)`; render();
+}
+function batchFeriado(d) {
+  let n = 0; emps.forEach(e => { if (active(e, d)) { setRec(e.id, d, { t: "H" }); n++; } });
+  lastAction = `lote: Feriado para ${n} funcionários em ${fmt(d)}`; render();
+}
+function batchFerias(eid, from, to) {
+  let n = 0; for (let d = new Date(from); d <= to; d.setDate(d.getDate()+1)) { setRec(eid, d, { t: "V" }); n++; }
+  lastAction = `lote: Férias para ${emps.find(e=>e.id==eid).nome}, ${fmt(from)}–${fmt(to)} (${n} dias)`; render();
+}
+
+// ---------- editor de um dia ----------
+function openEditor(e, d) {
+  const r = rec[key(e.id, d)] || {};
+  let t = r.t || null, extra = !!r.extra;
+  const m = document.getElementById("modal");
+  const draw = () => {
+    m.innerHTML = `<div class="modal-bg"><div class="modal">
+      <h3>${e.nome}</h3><div class="sub">${DOW[d.getDay()]} ${fmt(d)}/${d.getFullYear()}${!rec[key(e.id,d)] && isOpen(e,d) ? " — <b style='color:#b58100'>em aberto</b>" : ""}</div>
+      <div class="typebtns">${Object.entries(TYPES).map(([k,v]) => `<button data-t="${k}" class="t-${k} ${t===k?"sel":""}">${v}</button>`).join("")}</div>
+      <label class="chk" style="${t==="T"?"":"opacity:.4"}"><input type="checkbox" id="ex" ${extra?"checked":""} ${t==="T"?"":"disabled"}> Dia extra (trabalhou a mais)</label>
+      <textarea id="obs" rows="2" placeholder="Observação (ex.: Atraso: chegou 08:10)">${r.obs||""}</textarea>
+      <div class="row"><button id="clr">Limpar registro</button><span style="flex:1"></span><button id="cancel">Cancelar</button><button class="primary" id="ok">Salvar</button></div>
+    </div></div>`;
+    m.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { t = b.dataset.t; if (t !== "T") extra = false; const o = m.querySelector("#obs").value; draw(); m.querySelector("#obs").value = o; });
+    m.querySelector("#ex").onchange = ev => extra = ev.target.checked;
+    m.querySelector("#cancel").onclick = () => m.innerHTML = "";
+    m.querySelector("#clr").onclick = () => { setRec(e.id, d, null); lastAction = `${e.nome} ${fmt(d)}: registro apagado`; m.innerHTML = ""; render(); };
+    m.querySelector("#ok").onclick = () => {
+      if (!t) return alert("Escolha o tipo do dia.");
+      const obs = m.querySelector("#obs").value.trim();
+      setRec(e.id, d, { t, extra: t === "T" && extra, obs: obs || undefined });
+      lastAction = `${e.nome} ${fmt(d)}: ${TYPES[t]}${t==="T"&&extra?" (extra)":""}${obs?" + obs.":""}`; m.innerHTML = ""; render();
+    };
+  };
+  draw();
+}
+function dialogLote(kind) {
+  const m = document.getElementById("modal");
+  const empOpts = emps.filter(e => !e.desl).map(e => `<option value="${e.id}">${e.nome}</option>`).join("");
+  const body = kind === "ferias"
+    ? `<label>Funcionário</label><select id="le">${empOpts}</select><br><br><label>De</label><input type="date" id="lf" value="2026-12-14"><br><br><label>Até</label><input type="date" id="lt" value="2026-12-23">`
+    : `<label>Data</label><input type="date" id="ld" value="${kind==="feriado" ? "2026-12-08" : iso(TODAY)}">`;
+  const title = { hoje: "Todos trabalharam", feriado: "Feriado para todos", ferias: "Férias por período" }[kind];
+  m.innerHTML = `<div class="modal-bg"><div class="modal"><h3>${title}</h3><div class="sub">${kind==="hoje" ? "Marca Trabalhado para quem ainda não tem registro na data." : kind==="feriado" ? "Substitui o registro de todos os funcionários ativos na data." : "Substitui os registros do funcionário no período."}</div>${body}
+    <div class="row"><button id="cancel">Cancelar</button><button class="primary" id="ok">Aplicar</button></div></div></div>`;
+  m.querySelector("#cancel").onclick = () => m.innerHTML = "";
+  m.querySelector("#ok").onclick = () => {
+    if (kind === "hoje") batchTodosHoje(parse(m.querySelector("#ld").value));
+    if (kind === "feriado") batchFeriado(parse(m.querySelector("#ld").value));
+    if (kind === "ferias") batchFerias(+m.querySelector("#le").value, parse(m.querySelector("#lf").value), parse(m.querySelector("#lt").value));
+    m.innerHTML = "";
+  };
+}
+const legend = () => `<div class="legend">${Object.entries(TYPES).map(([k,v]) => `<span class="t-${k}">${k} ${v}</span>`).join("")}<span class="open">em aberto</span><span>+ extra</span><span>◢ observação</span></div>`;
+const loteBtns = () => `<button class="primary" onclick="dialogLote('hoje')">✓ Todos trabalharam hoje</button><button onclick="dialogLote('feriado')">Feriado para todos</button><button onclick="dialogLote('ferias')">Férias por período</button>`;
+
+// ---------- estado de navegação ----------
+let viewY = 2026, viewM = 11, selDay = new Date(TODAY), selEmp = 1, pick = null;
+function monthNav() { return `<button onclick="viewM--; if(viewM<0){viewM=11;viewY--}; render()">◀</button><b style="min-width:140px;text-align:center">${MONTHS[viewM]} ${viewY}</b><button onclick="viewM++; if(viewM>11){viewM=0;viewY++}; render()">▶</button>`; }
+
+// ---------- Variante A: grade-planilha ----------
+function VariantA() {
+  const days = daysOf(viewY, viewM); const open = allOpen();
+  let h = `<div class="toolbar">${monthNav()}<span class="spacer"></span>${loteBtns()}<button onclick="window.print()">Exportar PDF…</button></div>
+  <div style="padding:6px 12px">${legend()}</div>
+  <div class="gridwrap"><table class="grid"><tr><th class="name">Funcionário</th>`;
+  days.forEach(d => h += `<th class="${iso(d)===iso(TODAY)?"today":""}">${d.getDate()}<span class="dow">${DOW[d.getDay()][0]}</span></th>`);
+  h += `<th>T</th><th>+</th><th>F</th><th>X</th><th>A</th><th>V</th><th>H</th><th>Abertos</th></tr>`;
+  emps.forEach(e => {
+    const s = summary(e, viewY, viewM);
+    h += `<tr><td class="name">${e.nome}${e.desl ? ` <small style="color:#6c757d">(desl. ${fmt(parse(e.desl))})</small>` : ""}</td>`;
+    days.forEach(d => {
+      const r = rec[key(e.id, d)];
+      let cls = "cell", txt = "";
+      if (r) { cls += " t-" + r.t; txt = r.t; } else if (isOpen(e, d)) cls += " open"; else if (!active(e, d)) cls += " na"; else if (d.getDay() === 0) cls += " sunday";
+      h += `<td class="${cls}" data-e="${e.id}" data-d="${iso(d)}" title="${r?.obs||""}">${txt}${r?.extra?'<span class="plus">+</span>':""}${r?.obs?'<span class="obs"></span>':""}</td>`;
+    });
+    h += `<td class="sum">${s.T}</td><td class="sum">${s.extra}</td><td class="sum">${s.F}</td><td class="sum">${s.X}</td><td class="sum">${s.A}</td><td class="sum">${s.V}</td><td class="sum">${s.H}</td><td class="sum">${s.open ? `<span class="badge">${s.open}</span>` : "—"}</td></tr>`;
+  });
+  h += `</table></div>`;
+  return { html: h, after: () => document.querySelectorAll("td.cell").forEach(td => td.onclick = () => { if (td.classList.contains("na")) return; openEditor(emps.find(e => e.id == td.dataset.e), parse(td.dataset.d)); }),
+    status: `Dias em aberto (todos os meses): <span class="badge ${open.length?"":"zero"}">${open.length}</span>` };
+}
+
+// ---------- Variante B: dia a dia ----------
+function VariantB() {
+  const open = allOpen(); const d = selDay;
+  const openDays = new Set(open.map(o => iso(o.d)));
+  const first = new Date(viewY, viewM, 1);
+  let cal = `<div class="minical">${DOW.map(x => `<div class="h">${x[0]}</div>`).join("")}${"<div></div>".repeat(first.getDay())}`;
+  daysOf(viewY, viewM).forEach(x => cal += `<div data-d="${iso(x)}" class="${iso(x)===iso(d)?"sel":""} ${openDays.has(iso(x))?"dot":""} ${x>TODAY?"fut":""}">${x.getDate()}</div>`);
+  cal += `</div>`;
+  const pend = open.slice(0, 12).map(o => `<li data-d="${iso(o.d)}">${fmt(o.d)} — ${o.e.nome}</li>`).join("");
+  let h = `<div class="b-layout"><div class="b-side">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">${monthNav()}</div>${cal}
+      <div class="pendlist"><b>Dias em aberto</b> <span class="badge ${open.length?"":"zero"}">${open.length}</span><ul style="padding-left:16px">${pend}${open.length>12?"<li>…</li>":""}</ul></div>
+      <div style="display:grid;gap:6px;margin-top:10px"><button onclick="dialogLote('feriado')">Feriado para todos</button><button onclick="dialogLote('ferias')">Férias por período</button><button onclick="viewM=selDay.getMonth();render();sw('A')">Ver grade do mês ▸</button></div>
+    </div><div class="b-main">
+      <h2>${DOW[d.getDay()]}, ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</h2>
+      <div class="sub">${d.getDay()===0 ? "Domingo — não fica em aberto, marque só se alguém trabalhou." : "Marque cada funcionário. Quem ficar sem marcação vira Dia em aberto."}</div>
+      <div style="margin-bottom:10px;display:flex;gap:8px"><button class="primary" onclick="batchTodosHoje(selDay)">✓ Marcar todos sem registro como Trabalhado</button><button onclick="selDay.setDate(selDay.getDate()-1);render()">◀ dia anterior</button><button onclick="selDay.setDate(selDay.getDate()+1);render()">dia seguinte ▶</button></div>
+      <div class="daylist">`;
+  emps.filter(e => active(e, d)).forEach(e => {
+    const r = rec[key(e.id, d)];
+    h += `<div class="emp ${isOpen(e,d)?"pend":""}"><div><b>${e.nome}</b><br><small style="color:#6c757d">${e.cargo}</small></div>
+      <div class="seg">${Object.entries(TYPES).map(([k,v]) => `<button data-e="${e.id}" data-t="${k}" class="${r?.t===k?"on t-"+k:""}">${v}</button>`).join("")}
+      <label class="chk" style="margin:0 0 0 6px;font-size:12px;${r?.t==="T"?"":"opacity:.35"}"><input type="checkbox" data-ex="${e.id}" ${r?.extra?"checked":""} ${r?.t==="T"?"":"disabled"}> extra</label></div>
+      <input class="obsin" data-obs="${e.id}" placeholder="observação…" value="${r?.obs||""}"></div>`;
+  });
+  if (!emps.some(e => active(e, d))) h += `<p>Nenhum funcionário ativo nesta data.</p>`;
+  h += `</div></div></div>`;
+  return { html: h, status: `Dias em aberto: <span class="badge ${open.length?"":"zero"}">${open.length}</span>`, after: () => {
+    document.querySelectorAll(".minical [data-d]").forEach(x => x.onclick = () => { selDay = parse(x.dataset.d); render(); });
+    document.querySelectorAll(".pendlist li[data-d]").forEach(x => x.onclick = () => { selDay = parse(x.dataset.d); viewM = selDay.getMonth(); viewY = selDay.getFullYear(); render(); });
+    document.querySelectorAll(".seg button[data-t]").forEach(b => b.onclick = () => { const r = rec[key(+b.dataset.e, d)] || {}; setRec(+b.dataset.e, d, { ...r, t: b.dataset.t, extra: b.dataset.t === "T" && r.extra }); lastAction = `${emps.find(e=>e.id==b.dataset.e).nome} ${fmt(d)}: ${TYPES[b.dataset.t]}`; render(); });
+    document.querySelectorAll("[data-ex]").forEach(c => c.onchange = () => { const r = rec[key(+c.dataset.ex, d)]; r.extra = c.checked; lastAction = `extra ${c.checked?"marcado":"desmarcado"}`; render(); });
+    document.querySelectorAll("[data-obs]").forEach(i => i.onchange = () => { const r = rec[key(+i.dataset.obs, d)]; if (!r) { alert("Marque o tipo do dia antes da observação."); i.value = ""; return; } r.obs = i.value.trim() || undefined; lastAction = "observação salva"; render(); });
+  }};
+}
+
+// ---------- Variante C: por funcionário ----------
+function VariantC() {
+  const open = allOpen(); const e = emps.find(x => x.id === selEmp);
+  const first = new Date(viewY, viewM, 1);
+  let list = emps.map(x => { const n = open.filter(o => o.e.id === x.id).length; return `<div class="e ${x.id===selEmp?"sel":""}" data-e="${x.id}"><span><b>${x.nome}</b><span class="small">${x.cargo}${x.desl?" · desligado":""}</span></span>${n?`<span class="badge">${n}</span>`:""}</div>`; }).join("");
+  let cal = `<div class="cal">${DOW.map(x => `<div class="h">${x}</div>`).join("")}${'<div class="d blank"></div>'.repeat(first.getDay())}`;
+  daysOf(viewY, viewM).forEach(d => {
+    const r = rec[key(e.id, d)]; const inPick = pick && pick.from && d >= pick.from && d <= (pick.to || pick.from);
+    let cls = "d"; if (r) cls += " t-" + r.t; else if (isOpen(e, d)) cls += " open"; else if (!active(e, d)) cls += " na"; else if (d.getDay() === 0) cls += " sunday";
+    cal += `<div class="${cls} ${inPick?"pick":""}" data-d="${iso(d)}"><span class="n">${d.getDate()}</span>${r?`<span class="ty">${TYPES[r.t]}${r.extra?" +extra":""}</span>`:isOpen(e,d)?`<span class="ty" style="color:#b58100">em aberto</span>`:""}${r?.obs?`<span class="o" title="${r.obs}">📝 ${r.obs}</span>`:""}</div>`;
+  });
+  cal += `</div>`;
+  const s = summary(e, viewY, viewM);
+  const selInfo = pick?.from ? `<div class="selbar"><b>${fmt(pick.from)}${pick.to?"–"+fmt(pick.to):""}</b> selecionado. Aplicar: ${Object.entries(TYPES).map(([k,v]) => `<button class="t-${k}" data-apply="${k}">${v}</button>`).join("")}<button data-apply="">Cancelar</button></div>` : `<div style="font-size:12px;color:#6c757d;margin-top:8px">Clique num dia para editar. <b>Shift+clique</b> em outro dia para selecionar um período (ex.: férias).</div>`;
+  const h = `<div class="toolbar">${monthNav()}<span class="spacer"></span><button class="primary" onclick="dialogLote('hoje')">✓ Todos trabalharam hoje</button><button onclick="dialogLote('feriado')">Feriado para todos</button><button onclick="window.print()">Exportar PDF…</button></div>
+    <div class="c-layout"><div class="c-emps">${list}</div>
+    <div class="c-main"><h2 style="margin:0 0 8px">${e.nome} <small style="font-weight:400;color:#6c757d">— ${MONTHS[viewM]} ${viewY}</small></h2>${cal}${selInfo}</div>
+    <div class="c-sum"><b>Resumo do mês</b><table>
+      <tr><td>Dias trabalhados</td><td>${s.T}</td></tr><tr><td>… dos quais extra</td><td>${s.extra}</td></tr><tr><td>Folgas</td><td>${s.F}</td></tr><tr><td>Faltas</td><td>${s.X}</td></tr><tr><td>Atestados</td><td>${s.A}</td></tr><tr><td>Férias</td><td>${s.V}</td></tr><tr><td>Feriados</td><td>${s.H}</td></tr><tr><td>Em aberto</td><td>${s.open}</td></tr></table>
+      <p style="margin-top:14px"><b>Cadastro</b><br>Admissão: ${fmt(parse(e.adm))}/${e.adm.slice(0,4)}${e.desl?`<br>Desligamento: ${fmt(parse(e.desl))}/${e.desl.slice(0,4)}`:""}</p>
+      <div style="margin-top:10px">${legend()}</div></div></div>`;
+  return { html: h, status: `Dias em aberto (empresa): <span class="badge ${open.length?"":"zero"}">${open.length}</span>`, after: () => {
+    document.querySelectorAll(".c-emps .e").forEach(x => x.onclick = () => { selEmp = +x.dataset.e; pick = null; render(); });
+    document.querySelectorAll(".cal .d[data-d]").forEach(x => x.onclick = ev => {
+      const d = parse(x.dataset.d);
+      if (ev.shiftKey && pick?.from) { pick = d < pick.from ? { from: d, to: pick.from } : { from: pick.from, to: d }; render(); return; }
+      if (ev.shiftKey) { pick = { from: d }; render(); return; }
+      pick = null; if (!x.classList.contains("na")) openEditor(e, d);
+    });
+    document.querySelectorAll("[data-apply]").forEach(b => b.onclick = () => {
+      const t = b.dataset.apply; if (t) { let n = 0; for (let d = new Date(pick.from); d <= (pick.to || pick.from); d.setDate(d.getDate()+1)) { if (active(e, d)) { setRec(e.id, d, { t }); n++; } } lastAction = `período ${fmt(pick.from)}–${fmt(pick.to||pick.from)}: ${n} dias como ${TYPES[t]}`; }
+      pick = null; render();
+    });
+  }};
+}
+
+// ---------- switcher ----------
+const VARIANTS = { A: ["Grade do mês (planilha)", VariantA], B: ["Dia a dia (lista do dia)", VariantB], C: ["Por funcionário (calendário)", VariantC] };
+const keys = Object.keys(VARIANTS);
+let cur = new URLSearchParams(location.search).get("variant") || "A"; if (!VARIANTS[cur]) cur = "A";
+function sw(v) { cur = v; const u = new URL(location); u.searchParams.set("variant", v); history.replaceState(null, "", u); render(); }
+function render() {
+  const out = VARIANTS[cur][1]();
+  document.getElementById("app").innerHTML = out.html;
+  document.getElementById("status").innerHTML = `<span>${out.status}</span><span>Último backup: hoje 17:42 ✓</span><span style="margin-left:auto">Hoje: ${DOW[TODAY.getDay()]} ${fmt(TODAY)}/2026</span>`;
+  document.getElementById("vlabel").textContent = `${cur} — ${VARIANTS[cur][0]}`;
+  document.getElementById("vstate").textContent = `Última ação: ${lastAction} · em aberto: ${allOpen().length}`;
+  out.after && out.after();
+}
+document.getElementById("prev").onclick = () => sw(keys[(keys.indexOf(cur) + keys.length - 1) % keys.length]);
+document.getElementById("next").onclick = () => sw(keys[(keys.indexOf(cur) + 1) % keys.length]);
+document.addEventListener("keydown", ev => {
+  if (ev.target.closest("input,textarea,select,[contenteditable]") || document.getElementById("modal").innerHTML) return;
+  if (ev.key === "ArrowLeft") document.getElementById("prev").click();
+  if (ev.key === "ArrowRight") document.getElementById("next").click();
+});
+seed(); render();
+</script>
+</body>
+</html>
