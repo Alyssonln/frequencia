@@ -40,9 +40,8 @@ public sealed class RegistrosDeDia
 
     private static IEnumerable<DateOnly> DatasQuePodemFicarEmAberto(Funcionario funcionario, DateOnly hoje)
     {
-        var ultima = funcionario.Desligamento is { } desligamento && desligamento < hoje ? desligamento : hoje;
-        for (var data = funcionario.Admissao; data <= ultima; data = data.AddDays(1))
-            if (PodeFicarEmAberto(data, hoje))
+        for (var data = funcionario.Admissao; data <= hoje; data = data.AddDays(1))
+            if (funcionario.AtivoEm(data) && PodeFicarEmAberto(data, hoje))
                 yield return data;
     }
 
@@ -67,26 +66,33 @@ public sealed class RegistrosDeDia
     /// <summary>Cria ou substitui o Registro de dia. Extra só é aceito em Dia trabalhado.</summary>
     public RegistroDeDia Definir(int funcionarioId, DateOnly data, DadosDoRegistro dados)
     {
+        var entidade = Preparar(_funcionarios.Obter(funcionarioId), data, dados);
+        _db.SalvarOuDescartar();
+        return entidade.ParaRegistro();
+    }
+
+    /// <summary>
+    /// Valida e cria ou substitui o registro sem gravar, para os lotes gravarem tudo de uma vez.
+    /// Recusa extra fora de Dia trabalhado e data fora do período do Funcionário.
+    /// </summary>
+    internal RegistroDeDiaEntidade Preparar(Funcionario funcionario, DateOnly data, DadosDoRegistro dados)
+    {
         if (dados.Extra && dados.Tipo != TipoDeDia.Trabalhado)
             throw new DadosInvalidosException("Só um Dia trabalhado pode ser marcado como extra.");
-
-        var funcionario = _funcionarios.Obter(funcionarioId);
-        if (!_db.Funcionarios.Where(f => f.Id == funcionarioId).Any(FuncionarioEntidade.AtivoEm(data)))
+        if (!funcionario.AtivoEm(data))
             throw new DadosInvalidosException(
                 $"{funcionario.Nome} não estava na empresa em {data:dd/MM/yyyy}: o registro precisa ficar entre a Admissão e o Desligamento.");
 
-        var observacao = string.IsNullOrWhiteSpace(dados.Observacao) ? null : dados.Observacao.Trim();
-        var entidade = Buscar(funcionarioId, data);
+        var entidade = Buscar(funcionario.Id, data);
         if (entidade is null)
         {
-            entidade = new RegistroDeDiaEntidade { FuncionarioId = funcionarioId, Data = data };
+            entidade = new RegistroDeDiaEntidade { FuncionarioId = funcionario.Id, Data = data };
             _db.RegistrosDeDia.Add(entidade);
         }
         entidade.Tipo = dados.Tipo;
         entidade.Extra = dados.Extra;
-        entidade.Observacao = observacao;
-        _db.SalvarOuDescartar();
-        return entidade.ParaRegistro();
+        entidade.Observacao = string.IsNullOrWhiteSpace(dados.Observacao) ? null : dados.Observacao.Trim();
+        return entidade;
     }
 
     /// <summary>

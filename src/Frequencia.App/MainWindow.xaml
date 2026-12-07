@@ -10,6 +10,11 @@
 
         <Border DockPanel.Dock="Right" Width="290" BorderBrush="Gainsboro" BorderThickness="1,0,0,0" Padding="12">
             <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Marcação em lote" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <Button DockPanel.Dock="Top" Content="Marcar todos sem registro como Trabalhado" Padding="6,4" Margin="0,0,0,4"
+                        ToolTip="Na data exibida. Quem já tem registro não muda." Click="TodosTrabalharam_Click"/>
+                <Button DockPanel.Dock="Top" Content="Feriado para todos…" Padding="6,4" Margin="0,0,0,4" Click="FeriadoParaTodos_Click"/>
+                <Button DockPanel.Dock="Top" Content="Férias por período…" Padding="6,4" Margin="0,0,0,16" Click="FeriasPorPeriodo_Click"/>
                 <TextBlock x:Name="TituloDoMes" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <UniformGrid x:Name="MiniCalendario" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4"/>
                 <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="DimGray" Margin="0,0,0,14"
@@ -31,6 +36,7 @@
             </DockPanel>
             <TextBlock x:Name="Aviso" DockPanel.Dock="Top" Foreground="DimGray" Margin="0,4,0,8"/>
             <TextBlock x:Name="Erro" DockPanel.Dock="Top" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <TextBlock x:Name="Resultado" DockPanel.Dock="Top" Foreground="DarkGreen" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="Linhas"/>
             </ScrollViewer>

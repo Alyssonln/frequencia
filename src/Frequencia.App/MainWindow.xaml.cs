@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     {
         _data = data;
         Erro.Text = "";
+        Resultado.Text = "";
         Recarregar();
     }
 
@@ -260,5 +261,30 @@ public partial class MainWindow : Window
     {
         new FuncionariosWindow(_ata) { Owner = this }.ShowDialog();
         Recarregar();
+    }
+
+    private void TodosTrabalharam_Click(object sender, RoutedEventArgs e)
+    {
+        int? marcados = null;
+        Executar(() => marcados = _ata.Lotes.MarcarTodosSemRegistroComoTrabalhado(_data));
+        Resultado.Text = marcados is null ? "" : marcados == 0
+            ? "Todos os Funcionários ativos já tinham registro nesta data."
+            : $"{marcados} Funcionário(s) marcado(s) como Trabalhado.";
+    }
+
+    private void FeriadoParaTodos_Click(object sender, RoutedEventArgs e)
+    {
+        var dialogo = new FeriadoParaTodosWindow(_ata, _data) { Owner = this };
+        if (dialogo.ShowDialog() != true) return;
+        IrPara(dialogo.Data);
+        Resultado.Text = dialogo.Mensagem;
+    }
+
+    private void FeriasPorPeriodo_Click(object sender, RoutedEventArgs e)
+    {
+        var dialogo = new FeriasPorPeriodoWindow(_ata, _data) { Owner = this };
+        if (dialogo.ShowDialog() != true) return;
+        IrPara(_data);
+        Resultado.Text = dialogo.Mensagem;
     }
 }
