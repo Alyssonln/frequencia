@@ -2,7 +2,7 @@
 <!--
   PROTÓTIPO DESCARTÁVEL — não é código de produção.
   Pergunta: como deve ser e se comportar a tela de marcação (grade mensal, Dias em aberto, marcação em lote)?
-  Três variantes na mesma página, trocadas por ?variant=A|B|C ou pela barra flutuante (← →).
+  Variantes na mesma página, trocadas por ?variant=A|B (C descartada: calendário por funcionário) ou pela barra flutuante (← →).
   O programa real será WPF; aqui é só HTML para reagir ao layout. Dados em memória, recarregar zera tudo.
 -->
 <html lang="pt-BR">
@@ -55,6 +55,7 @@
   table.grid th.today { background: #1f6feb; color: #fff; }
   table.grid td.name, table.grid th.name { position: sticky; left: 0; background: #fff; text-align: left; padding: 4px 8px; min-width: 150px; z-index: 3; }
   table.grid td.cell { width: 34px; height: 30px; cursor: pointer; position: relative; font-weight: 600; }
+  table.grid td.cell.selc { outline: 3px solid #1f6feb; outline-offset: -3px; box-shadow: inset 0 0 0 40px rgba(31,111,235,.18); }
   table.grid td.cell:hover { outline: 2px solid #1f6feb; outline-offset: -2px; }
   td.cell .plus { position: absolute; top: 0; right: 2px; font-size: 10px; color: #0f5132; }
   td.cell .obs { position: absolute; bottom: 0; right: 0; width: 0; height: 0; border-left: 7px solid transparent; border-bottom: 7px solid #dc3545; }
@@ -227,29 +228,73 @@ const loteBtns = () => `<button class="primary" onclick="dialogLote('hoje')">✓
 let viewY = 2026, viewM = 11, selDay = new Date(TODAY), selEmp = 1, pick = null;
 function monthNav() { return `<button onclick="viewM--; if(viewM<0){viewM=11;viewY--}; render()">◀</button><b style="min-width:140px;text-align:center">${MONTHS[viewM]} ${viewY}</b><button onclick="viewM++; if(viewM>11){viewM=0;viewY++}; render()">▶</button>`; }
 
-// ---------- Variante A: grade-planilha ----------
+// ---------- Variante A: grade-planilha (com seleção múltipla) ----------
+let sel = new Set(); // "empId|yyyy-mm-dd"
 function VariantA() {
   const days = daysOf(viewY, viewM); const open = allOpen();
-  let h = `<div class="toolbar">${monthNav()}<span class="spacer"></span>${loteBtns()}<button onclick="window.print()">Exportar PDF…</button></div>
+  let h = `<div class="toolbar"><button onclick="sw('B')">◀ Dia a dia</button>${monthNav()}<span class="spacer"></span>${loteBtns()}<button onclick="window.print()">Exportar PDF…</button></div>
   <div style="padding:6px 12px">${legend()}</div>
-  <div class="gridwrap"><table class="grid"><tr><th class="name">Funcionário</th>`;
+  <div id="selbar" style="padding:0 12px"></div>
+  <div style="padding:2px 12px;font-size:12px;color:#6c757d">Clique numa célula para editar o dia. <b>Arraste</b> para selecionar várias, <b>Ctrl+clique</b> para somar células avulsas. <b>Esc</b> limpa a seleção.</div>
+  <div class="gridwrap"><table class="grid" id="grid"><tr><th class="name">Funcionário</th>`;
   days.forEach(d => h += `<th class="${iso(d)===iso(TODAY)?"today":""}">${d.getDate()}<span class="dow">${DOW[d.getDay()][0]}</span></th>`);
   h += `<th>T</th><th>+</th><th>F</th><th>X</th><th>A</th><th>V</th><th>H</th><th>Abertos</th></tr>`;
-  emps.forEach(e => {
+  emps.forEach((e, ri) => {
     const s = summary(e, viewY, viewM);
     h += `<tr><td class="name">${e.nome}${e.desl ? ` <small style="color:#6c757d">(desl. ${fmt(parse(e.desl))})</small>` : ""}</td>`;
-    days.forEach(d => {
+    days.forEach((d, ci) => {
       const r = rec[key(e.id, d)];
-      let cls = "cell", txt = "";
-      if (r) { cls += " t-" + r.t; txt = r.t; } else if (isOpen(e, d)) cls += " open"; else if (!active(e, d)) cls += " na"; else if (d.getDay() === 0) cls += " sunday";
-      h += `<td class="${cls}" data-e="${e.id}" data-d="${iso(d)}" title="${r?.obs||""}">${txt}${r?.extra?'<span class="plus">+</span>':""}${r?.obs?'<span class="obs"></span>':""}</td>`;
+      let cls = "cell";
+      if (r) cls += " t-" + r.t; else if (isOpen(e, d)) cls += " open"; else if (!active(e, d)) cls += " na"; else if (d.getDay() === 0) cls += " sunday";
+      h += `<td class="${cls}" data-e="${e.id}" data-d="${iso(d)}" data-r="${ri}" data-c="${ci}" title="${TYPES[r?.t]||""}${r?.obs?" — "+r.obs:""}">${r?.extra?'<span class="plus">+</span>':""}${r?.obs?'<span class="obs"></span>':""}</td>`;
     });
     h += `<td class="sum">${s.T}</td><td class="sum">${s.extra}</td><td class="sum">${s.F}</td><td class="sum">${s.X}</td><td class="sum">${s.A}</td><td class="sum">${s.V}</td><td class="sum">${s.H}</td><td class="sum">${s.open ? `<span class="badge">${s.open}</span>` : "—"}</td></tr>`;
   });
   h += `</table></div>`;
-  return { html: h, after: () => document.querySelectorAll("td.cell").forEach(td => td.onclick = () => { if (td.classList.contains("na")) return; openEditor(emps.find(e => e.id == td.dataset.e), parse(td.dataset.d)); }),
-    status: `Dias em aberto (todos os meses): <span class="badge ${open.length?"":"zero"}">${open.length}</span>` };
+  return { html: h, after: wireGrid, status: `Dias em aberto (todos os meses): <span class="badge ${open.length?"":"zero"}">${open.length}</span>` };
 }
+function paintSel() {
+  document.querySelectorAll("#grid td.cell").forEach(td => td.classList.toggle("selc", sel.has(`${td.dataset.e}|${td.dataset.d}`)));
+  const bar = document.getElementById("selbar"); if (!bar) return;
+  bar.innerHTML = sel.size > 1 ? `<div class="selbar"><b>${sel.size} células selecionadas</b> — aplicar: ${Object.entries(TYPES).map(([k,v]) => `<button class="t-${k}" data-ap="${k}">${v}</button>`).join("")}<button data-ap="more">Mais… (extra / observação)</button><button data-ap="clear">Limpar registros</button><button data-ap="none">Desfazer seleção</button></div>` : "";
+  bar.querySelectorAll("[data-ap]").forEach(b => b.onclick = () => {
+    const a = b.dataset.ap;
+    if (a === "none") { sel.clear(); paintSel(); return; }
+    if (a === "more") { openMultiEditor(); return; }
+    const cells = [...sel].map(k => k.split("|"));
+    cells.forEach(([e, d]) => setRec(+e, d, a === "clear" ? null : { t: a }));
+    lastAction = a === "clear" ? `seleção: ${cells.length} registros apagados` : `seleção: ${cells.length} células como ${TYPES[a]} (substituiu o que havia)`;
+    sel.clear(); render();
+  });
+}
+function openMultiEditor() {
+  const m = document.getElementById("modal");
+  m.innerHTML = `<div class="modal-bg"><div class="modal"><h3>${sel.size} células selecionadas</h3>
+    <div class="sub">Campos em branco não mudam nada. Extra só vale para células Trabalhado.</div>
+    <label class="chk"><input type="checkbox" id="mex"> Marcar como Dia extra</label>
+    <textarea id="mobs" rows="2" placeholder="Observação para todas (em branco = manter as atuais)"></textarea>
+    <div class="row"><button id="cancel">Cancelar</button><button class="primary" id="ok">Aplicar</button></div></div></div>`;
+  m.querySelector("#cancel").onclick = () => m.innerHTML = "";
+  m.querySelector("#ok").onclick = () => {
+    const ex = m.querySelector("#mex").checked, obs = m.querySelector("#mobs").value.trim(); let n = 0, skip = 0;
+    [...sel].forEach(k => { const [e, d] = k.split("|"); const r = rec[key(+e, d)]; if (!r) { skip++; return; } if (ex && r.t === "T") r.extra = true; if (obs) r.obs = obs; n++; });
+    lastAction = `seleção: ${n} células atualizadas${skip ? `, ${skip} sem registro ignoradas` : ""}`; m.innerHTML = ""; sel.clear(); render();
+  };
+}
+function wireGrid() {
+  let anchor = null, moved = false;
+  const cellAt = el => el?.closest && el.closest("#grid td.cell");
+  const rect = (a, b) => { const out = new Set(); const r0 = Math.min(+a.dataset.r, +b.dataset.r), r1 = Math.max(+a.dataset.r, +b.dataset.r), c0 = Math.min(+a.dataset.c, +b.dataset.c), c1 = Math.max(+a.dataset.c, +b.dataset.c);
+    document.querySelectorAll("#grid td.cell").forEach(td => { if (+td.dataset.r >= r0 && +td.dataset.r <= r1 && +td.dataset.c >= c0 && +td.dataset.c <= c1 && !td.classList.contains("na")) out.add(`${td.dataset.e}|${td.dataset.d}`); }); return out; };
+  const grid = document.getElementById("grid");
+  grid.onmousedown = ev => { const td = cellAt(ev.target); if (!td || td.classList.contains("na")) return; ev.preventDefault(); anchor = td; moved = false;
+    if (ev.ctrlKey) { const k = `${td.dataset.e}|${td.dataset.d}`; sel.has(k) ? sel.delete(k) : sel.add(k); anchor = null; paintSel(); } };
+  grid.onmouseover = ev => { const td = cellAt(ev.target); if (!anchor || !td) return; if (td !== anchor) moved = true; if (moved) { sel = rect(anchor, td); paintSel(); } };
+  document.onmouseup = ev => { if (!anchor) return; const td = anchor; anchor = null;
+    if (!moved) { sel.clear(); paintSel(); openEditor(emps.find(e => e.id == td.dataset.e), parse(td.dataset.d)); } };
+  paintSel();
+}
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && sel.size && !document.getElementById("modal").innerHTML) { sel.clear(); paintSel(); } });
 
 // ---------- Variante B: dia a dia ----------
 function VariantB() {
@@ -287,46 +332,10 @@ function VariantB() {
   }};
 }
 
-// ---------- Variante C: por funcionário ----------
-function VariantC() {
-  const open = allOpen(); const e = emps.find(x => x.id === selEmp);
-  const first = new Date(viewY, viewM, 1);
-  let list = emps.map(x => { const n = open.filter(o => o.e.id === x.id).length; return `<div class="e ${x.id===selEmp?"sel":""}" data-e="${x.id}"><span><b>${x.nome}</b><span class="small">${x.cargo}${x.desl?" · desligado":""}</span></span>${n?`<span class="badge">${n}</span>`:""}</div>`; }).join("");
-  let cal = `<div class="cal">${DOW.map(x => `<div class="h">${x}</div>`).join("")}${'<div class="d blank"></div>'.repeat(first.getDay())}`;
-  daysOf(viewY, viewM).forEach(d => {
-    const r = rec[key(e.id, d)]; const inPick = pick && pick.from && d >= pick.from && d <= (pick.to || pick.from);
-    let cls = "d"; if (r) cls += " t-" + r.t; else if (isOpen(e, d)) cls += " open"; else if (!active(e, d)) cls += " na"; else if (d.getDay() === 0) cls += " sunday";
-    cal += `<div class="${cls} ${inPick?"pick":""}" data-d="${iso(d)}"><span class="n">${d.getDate()}</span>${r?`<span class="ty">${TYPES[r.t]}${r.extra?" +extra":""}</span>`:isOpen(e,d)?`<span class="ty" style="color:#b58100">em aberto</span>`:""}${r?.obs?`<span class="o" title="${r.obs}">📝 ${r.obs}</span>`:""}</div>`;
-  });
-  cal += `</div>`;
-  const s = summary(e, viewY, viewM);
-  const selInfo = pick?.from ? `<div class="selbar"><b>${fmt(pick.from)}${pick.to?"–"+fmt(pick.to):""}</b> selecionado. Aplicar: ${Object.entries(TYPES).map(([k,v]) => `<button class="t-${k}" data-apply="${k}">${v}</button>`).join("")}<button data-apply="">Cancelar</button></div>` : `<div style="font-size:12px;color:#6c757d;margin-top:8px">Clique num dia para editar. <b>Shift+clique</b> em outro dia para selecionar um período (ex.: férias).</div>`;
-  const h = `<div class="toolbar">${monthNav()}<span class="spacer"></span><button class="primary" onclick="dialogLote('hoje')">✓ Todos trabalharam hoje</button><button onclick="dialogLote('feriado')">Feriado para todos</button><button onclick="window.print()">Exportar PDF…</button></div>
-    <div class="c-layout"><div class="c-emps">${list}</div>
-    <div class="c-main"><h2 style="margin:0 0 8px">${e.nome} <small style="font-weight:400;color:#6c757d">— ${MONTHS[viewM]} ${viewY}</small></h2>${cal}${selInfo}</div>
-    <div class="c-sum"><b>Resumo do mês</b><table>
-      <tr><td>Dias trabalhados</td><td>${s.T}</td></tr><tr><td>… dos quais extra</td><td>${s.extra}</td></tr><tr><td>Folgas</td><td>${s.F}</td></tr><tr><td>Faltas</td><td>${s.X}</td></tr><tr><td>Atestados</td><td>${s.A}</td></tr><tr><td>Férias</td><td>${s.V}</td></tr><tr><td>Feriados</td><td>${s.H}</td></tr><tr><td>Em aberto</td><td>${s.open}</td></tr></table>
-      <p style="margin-top:14px"><b>Cadastro</b><br>Admissão: ${fmt(parse(e.adm))}/${e.adm.slice(0,4)}${e.desl?`<br>Desligamento: ${fmt(parse(e.desl))}/${e.desl.slice(0,4)}`:""}</p>
-      <div style="margin-top:10px">${legend()}</div></div></div>`;
-  return { html: h, status: `Dias em aberto (empresa): <span class="badge ${open.length?"":"zero"}">${open.length}</span>`, after: () => {
-    document.querySelectorAll(".c-emps .e").forEach(x => x.onclick = () => { selEmp = +x.dataset.e; pick = null; render(); });
-    document.querySelectorAll(".cal .d[data-d]").forEach(x => x.onclick = ev => {
-      const d = parse(x.dataset.d);
-      if (ev.shiftKey && pick?.from) { pick = d < pick.from ? { from: d, to: pick.from } : { from: pick.from, to: d }; render(); return; }
-      if (ev.shiftKey) { pick = { from: d }; render(); return; }
-      pick = null; if (!x.classList.contains("na")) openEditor(e, d);
-    });
-    document.querySelectorAll("[data-apply]").forEach(b => b.onclick = () => {
-      const t = b.dataset.apply; if (t) { let n = 0; for (let d = new Date(pick.from); d <= (pick.to || pick.from); d.setDate(d.getDate()+1)) { if (active(e, d)) { setRec(e.id, d, { t }); n++; } } lastAction = `período ${fmt(pick.from)}–${fmt(pick.to||pick.from)}: ${n} dias como ${TYPES[t]}`; }
-      pick = null; render();
-    });
-  }};
-}
-
 // ---------- switcher ----------
-const VARIANTS = { A: ["Grade do mês (planilha)", VariantA], B: ["Dia a dia (lista do dia)", VariantB], C: ["Por funcionário (calendário)", VariantC] };
+const VARIANTS = { A: ["Grade do mês (planilha)", VariantA], B: ["Dia a dia (lista do dia)", VariantB] };
 const keys = Object.keys(VARIANTS);
-let cur = new URLSearchParams(location.search).get("variant") || "A"; if (!VARIANTS[cur]) cur = "A";
+let cur = new URLSearchParams(location.search).get("variant") || "B"; if (!VARIANTS[cur]) cur = "B";
 function sw(v) { cur = v; const u = new URL(location); u.searchParams.set("variant", v); history.replaceState(null, "", u); render(); }
 function render() {
   const out = VARIANTS[cur][1]();
