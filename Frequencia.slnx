@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Frequencia.App/Frequencia.App.csproj" />
+    <Project Path="src/Frequencia.Nucleo/Frequencia.Nucleo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Frequencia.Nucleo.Testes/Frequencia.Nucleo.Testes.csproj" />
+  </Folder>
+</Solution>
