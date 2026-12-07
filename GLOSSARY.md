@@ -36,6 +36,6 @@ _Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empr
 
 **Relatório mensal**: o PDF da Ata de frequência de um mês para todos os Funcionários: a grade do mês, o resumo por Funcionário e as Observações.
 
-**Ficha do funcionário**: o PDF de um mês para um único Funcionário: seus Registros de dia, o resumo e as linhas de assinatura do Empregador e do Funcionário.
+**Ficha do funcionário**: a folha de um mês para um único Funcionário: seus Registros de dia, o resumo e as linhas de assinatura do Empregador e do Funcionário. Pode ser exportada sozinha ou junto com as dos demais Funcionários ativos no mês, num único PDF com uma folha por Funcionário.
 
 **Funcionário ativo** (numa data): Funcionário cuja Admissão é igual ou anterior à data e cujo Desligamento, se houver, é igual ou posterior a ela.

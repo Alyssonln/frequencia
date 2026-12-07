@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using static Frequencia.Nucleo.Testes.LeitorDeHtml;
 
 namespace Frequencia.Nucleo.Testes;
 
@@ -15,17 +16,6 @@ public sealed class RelatorioMensalTestes : IDisposable
 
     private static Funcionario Cadastrar(Ata ata, string nome, string? cargo, DateOnly admissao, DateOnly? desligamento = null) =>
         ata.Funcionarios.Cadastrar(new DadosDoFuncionario(nome, cargo, admissao, desligamento));
-
-    /// <summary>O conteúdo de texto do primeiro elemento com o id dado, sem as tags.</summary>
-    private static string Texto(string html, string id)
-    {
-        var inicio = html.IndexOf($"id=\"{id}\"", StringComparison.Ordinal);
-        Assert.True(inicio >= 0, $"Elemento #{id} não encontrado.");
-        var abre = html.LastIndexOf('<', inicio);
-        var tag = Regex.Match(html[abre..], @"^<(\w+)").Groups[1].Value;
-        var fecha = html.IndexOf($"</{tag}>", inicio, StringComparison.Ordinal);
-        return Regex.Replace(Regex.Replace(html[abre..fecha], "<[^>]+>", " "), @"\s+", " ").Trim();
-    }
 
     [Fact]
     public void Relatorio_e_a4_paisagem_com_cabecalho_sem_empresa_data_de_geracao_e_rodape_de_controle_interno()
@@ -92,18 +82,6 @@ public sealed class RelatorioMensalTestes : IDisposable
 
         Assert.Equal(5, relatorio.DiasEmAberto);
         Assert.Equal(5, Regex.Count(relatorio.Html, @"<td class=""c em-aberto"""));
-    }
-
-    /// <summary>As linhas de uma tabela (pelo id), cada uma como a lista do texto de suas células &lt;td&gt;.</summary>
-    private static List<List<string>> LinhasDaTabela(string html, string id)
-    {
-        var inicio = html.IndexOf($"<table id=\"{id}\"", StringComparison.Ordinal);
-        Assert.True(inicio >= 0, $"Tabela #{id} não encontrada.");
-        var tabela = html[inicio..html.IndexOf("</table>", inicio, StringComparison.Ordinal)];
-        return Regex.Matches(tabela, @"<tr>(.*?)</tr>", RegexOptions.Singleline)
-            .Select(tr => Regex.Matches(tr.Groups[1].Value, @"<td[^>]*>(.*?)</td>").Select(td => td.Groups[1].Value).ToList())
-            .Where(celulas => celulas.Count > 0)
-            .ToList();
     }
 
     [Fact]

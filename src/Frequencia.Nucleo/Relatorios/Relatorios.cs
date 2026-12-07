@@ -32,24 +32,19 @@ public sealed class Relatorios
     public DocumentoParaImprimir Mensal(int ano, int mes)
     {
         var grade = _grade.DoMes(ano, mes);
-        var titulo = $"Ata de frequência — {new DateOnly(ano, mes, 1).ToString("MMMM 'de' yyyy", PtBr)}";
-        var geradoEm = _relogio.Agora.ToString("dd/MM/yyyy HH:mm", PtBr);
+        var titulo = Titulo(ano, mes);
+        var geradoEm = GeradoEm();
 
-        var html = new StringBuilder();
-        html.Append($"""
-            <!DOCTYPE html>
-            <html lang="pt-BR"><head><meta charset="utf-8"><title>{EscaparHtml(titulo)}</title>
-            <style>{CssDoRelatorioMensal}</style></head><body>
-            """);
+        var html = InicioDoDocumento(titulo, CssDePagina("A4 landscape", "10mm 10mm 14mm 10mm") + CssDoRelatorioMensal);
 
         html.Append("<section class=\"folha\" id=\"pagina-1\">");
-        Cabecalho(html, 1, titulo, geradoEm);
+        Cabecalho(html, "cabecalho-1", titulo, geradoEm);
         Legenda(html);
         GradeDoMes(html, grade);
         html.Append("</section>");
 
         html.Append("<section class=\"folha\" id=\"pagina-2\">");
-        Cabecalho(html, 2, titulo, geradoEm);
+        Cabecalho(html, "cabecalho-2", titulo, geradoEm);
         ResumoPorFuncionario(html, grade);
         Observacoes(html, grade);
         html.Append("</section>");
@@ -58,6 +53,107 @@ public sealed class Relatorios
         var diasEmAberto = grade.Linhas.Sum(l => l.Resumo.EmAberto);
         return new DocumentoParaImprimir(html.ToString(), Paisagem: true, $"Frequencia-{ano:0000}-{mes:00}.pdf", diasEmAberto);
     }
+
+    /// <summary>
+    /// Ficha do funcionário: A4 retrato, uma página por Funcionário com seus dias no mês, o resumo e as linhas
+    /// de assinatura. Com <paramref name="funcionarioId"/>, só a desse Funcionário; sem ele, a de todos os ativos no mês.
+    /// </summary>
+    public DocumentoParaImprimir Fichas(int ano, int mes, int? funcionarioId = null)
+    {
+        var grade = _grade.DoMes(ano, mes);
+        var titulo = Titulo(ano, mes);
+        var geradoEm = GeradoEm();
+        var linhas = funcionarioId is { } id
+            ? grade.Linhas.Where(l => l.Funcionario.Id == id).ToList()
+            : grade.Linhas.ToList();
+        if (funcionarioId is not null && linhas.Count == 0)
+            throw new DadosInvalidosException($"O Funcionário não estava ativo em {NomeDoMes(ano, mes)}.");
+
+        var html = InicioDoDocumento(titulo, CssDePagina("A4 portrait", "12mm 12mm 16mm 12mm") + CssDaFicha);
+        foreach (var linha in linhas)
+        {
+            var funcionario = linha.Funcionario;
+            html.Append($"<section class=\"folha\" id=\"ficha-{funcionario.Id}\" data-funcionario=\"{EscaparHtml(funcionario.Nome)}\">");
+            CabecalhoDaFicha(html, funcionario, titulo, geradoEm);
+            DiasDaFicha(html, linha);
+            ResumoDaFicha(html, linha);
+            html.Append($"<div class=\"assinaturas\" id=\"assinaturas-{funcionario.Id}\">")
+                .Append($"<div>Empregador</div><div>{EscaparHtml(funcionario.Nome)}</div></div>");
+            html.Append("</section>");
+        }
+        html.Append("</body></html>");
+
+        var nome = funcionarioId is null
+            ? $"Fichas-{ano:0000}-{mes:00}.pdf"
+            : $"Ficha-{ParaNomeDeArquivo(linhas[0].Funcionario.Nome)}-{ano:0000}-{mes:00}.pdf";
+        return new DocumentoParaImprimir(html.ToString(), Paisagem: false, nome, linhas.Sum(l => l.Resumo.EmAberto));
+    }
+
+    /// <summary>Quadro com os totais do mês do Funcionário, na mesma ordem do resumo do Relatório mensal.</summary>
+    private static void ResumoDaFicha(StringBuilder html, LinhaDaGrade linha)
+    {
+        html.Append($"<div class=\"resumo\" id=\"resumo-{linha.Funcionario.Id}\"><h2>Resumo do mês</h2><div class=\"totais\">");
+        foreach (var (_, longo, valor) in Totais)
+            html.Append($"<span>{longo} <b>{valor(linha.Resumo)}</b></span>");
+        html.Append("</div></div>");
+    }
+
+    private static readonly string[] DiasDaSemana = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+    /// <summary>Um dia por linha, só as datas em que o Funcionário estava ativo: data, dia da semana, situação e Observação.</summary>
+    private static void DiasDaFicha(StringBuilder html, LinhaDaGrade linha)
+    {
+        html.Append($"<table id=\"dias-{linha.Funcionario.Id}\" class=\"lista\"><thead><tr>")
+            .Append("<th class=\"data\">Data</th><th class=\"dia\">Dia</th><th class=\"situacao\">Situação</th><th>Observação</th>")
+            .Append("</tr></thead><tbody>");
+        foreach (var celula in linha.Celulas.Where(c => !c.Inativo))
+        {
+            var domingo = celula.Data.DayOfWeek == DayOfWeek.Sunday;
+            var (classe, situacao) = celula switch
+            {
+                { Tipo: { } tipo } => (Classe(tipo), Situacao(celula)),
+                { EmAberto: true } => ("em-aberto", "em aberto"),
+                _ => (null, ""),
+            };
+            html.Append(domingo ? "<tr class=\"domingo\">" : "<tr>")
+                .Append($"<td>{celula.Data.ToString("dd'/'MM", PtBr)}</td><td>{DiasDaSemana[(int)celula.Data.DayOfWeek]}</td>")
+                .Append(classe is null ? "<td>" : $"<td class=\"{classe}\">").Append($"{situacao}</td>")
+                .Append($"<td>{EscaparHtml(celula.Observacao ?? "")}</td></tr>");
+        }
+        html.Append("</tbody></table>");
+    }
+
+    /// <summary>Título e data de geração, com nome, cargo, Admissão e Desligamento do Funcionário.</summary>
+    private static void CabecalhoDaFicha(StringBuilder html, Funcionario funcionario, string titulo, string geradoEm)
+    {
+        var quem = funcionario.Cargo is { } cargo ? $"{funcionario.Nome} — {cargo}" : funcionario.Nome;
+        var periodo = $"Admissão: {funcionario.Admissao.ToString("dd'/'MM'/'yyyy", PtBr)}";
+        if (funcionario.Desligamento is { } desligamento)
+            periodo += $" · Desligamento: {desligamento.ToString("dd'/'MM'/'yyyy", PtBr)}";
+        html.Append($"""<header class="cabecalho" id="cabecalho-{funcionario.Id}"><div><h1>{EscaparHtml(titulo)}</h1>""")
+            .Append($"""<div class="quem"><b>{EscaparHtml(quem)}</b></div><div class="periodo">{periodo}</div></div>""")
+            .Append($"""<span>Gerado em {geradoEm}</span></header>""");
+    }
+
+    /// <summary>Tira do nome os caracteres que o Windows não aceita em nome de arquivo.</summary>
+    private static string ParaNomeDeArquivo(string nome) =>
+        string.Concat(nome.Where(c => !"\\/:*?\"<>|".Contains(c) && !char.IsControl(c))).Trim();
+
+    /// <summary>"dezembro de 2026".</summary>
+    private static string NomeDoMes(int ano, int mes) => new DateOnly(ano, mes, 1).ToString("MMMM 'de' yyyy", PtBr);
+
+    /// <summary>O título de todo relatório: "Ata de frequência — dezembro de 2026".</summary>
+    private static string Titulo(int ano, int mes) => $"Ata de frequência — {NomeDoMes(ano, mes)}";
+
+    /// <summary>Data e hora de geração, para o cabeçalho.</summary>
+    private string GeradoEm() => _relogio.Agora.ToString("dd/MM/yyyy HH:mm", PtBr);
+
+    /// <summary>O início do HTML até a abertura do &lt;body&gt;, com o título e o CSS de impressão.</summary>
+    private static StringBuilder InicioDoDocumento(string titulo, string css) => new StringBuilder().Append($"""
+        <!DOCTYPE html>
+        <html lang="pt-BR"><head><meta charset="utf-8"><title>{EscaparHtml(titulo)}</title>
+        <style>{css}</style></head><body>
+        """);
 
     /// <summary>Os Tipos de dia na ordem da legenda e dos totais: classe CSS e rótulo.</summary>
     private static readonly (TipoDeDia Tipo, string Classe, string Rotulo)[] Tipos =
@@ -71,6 +167,11 @@ public sealed class Relatorios
     ];
 
     private static string Rotulo(TipoDeDia tipo) => Tipos.First(t => t.Tipo == tipo).Rotulo;
+
+    private static string Classe(TipoDeDia tipo) => Tipos.First(t => t.Tipo == tipo).Classe;
+
+    /// <summary>A situação de um dia com Registro de dia: o Tipo de dia e "(extra)" se for Dia extra.</summary>
+    private static string Situacao(CelulaDaGrade celula) => Rotulo(celula.Tipo!.Value) + (celula.Extra ? " (extra)" : "");
 
     /// <summary>Os totais do resumo, na ordem das colunas: título curto (grade), título longo (resumo) e valor.</summary>
     private static readonly (string Curto, string Longo, Func<ResumoDoMes, int> Valor)[] Totais =
@@ -154,7 +255,7 @@ public sealed class Relatorios
             .Append("</tr></thead><tbody>");
         foreach (var (celula, funcionario, _) in observacoes)
             html.Append($"<tr><td>{celula.Data.ToString("dd'/'MM", PtBr)}</td><td>{EscaparHtml(funcionario.Nome)}</td>")
-                .Append($"<td>{Rotulo(celula.Tipo!.Value)}{(celula.Extra ? " (extra)" : "")}</td><td>{EscaparHtml(celula.Observacao!)}</td></tr>");
+                .Append($"<td>{Situacao(celula)}</td><td>{EscaparHtml(celula.Observacao!)}</td></tr>");
         html.Append("</tbody></table>");
         if (observacoes.Count == 0)
             html.Append("<p class=\"vazio\">Nenhuma Observação neste mês.</p>");
@@ -163,7 +264,7 @@ public sealed class Relatorios
     private static string? ClasseDaCelula(CelulaDaGrade celula) => celula switch
     {
         { Inativo: true } => "inativo",
-        { Tipo: { } tipo } => Tipos.First(t => t.Tipo == tipo).Classe,
+        { Tipo: { } tipo } => Classe(tipo),
         { EmAberto: true } => "em-aberto",
         _ when celula.Data.DayOfWeek == DayOfWeek.Sunday => "domingo",
         _ => null,
@@ -172,24 +273,32 @@ public sealed class Relatorios
     private static string Sinais(CelulaDaGrade celula) =>
         (celula.Extra ? "<sup>¹</sup>" : "") + (celula.TemObservacao ? "<sup>*</sup>" : "");
 
-    private static void Cabecalho(StringBuilder html, int pagina, string titulo, string geradoEm) =>
-        html.Append($"""<header class="cabecalho" id="cabecalho-{pagina}"><h1>{EscaparHtml(titulo)}</h1><span>Gerado em {geradoEm}</span></header>""");
+    private static void Cabecalho(StringBuilder html, string id, string titulo, string geradoEm) =>
+        html.Append($"""<header class="cabecalho" id="{id}"><h1>{EscaparHtml(titulo)}</h1><span>Gerado em {geradoEm}</span></header>""");
 
     /// <summary>Escapa só o que o HTML exige; acentos ficam como estão (a página é UTF-8).</summary>
     private static string EscaparHtml(string texto) => texto
         .Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;");
 
     /// <summary>
-    /// CSS de impressão: A4 paisagem, cores de fundo sempre impressas (a informação está na cor)
-    /// e rodapé com a nota de controle interno e "Página X de Y" nas margens da página.
+    /// A regra @page: tamanho e margens da folha, com o rodapé (nota de controle interno e "Página X de Y")
+    /// nas margens, igual em todos os relatórios.
     /// </summary>
-    private const string CssDoRelatorioMensal = $$"""
+    private static string CssDePagina(string tamanho, string margens) => $$"""
         @page {
-          size: A4 landscape;
-          margin: 10mm 10mm 14mm 10mm;
+          size: {{tamanho}};
+          margin: {{margens}};
           @bottom-left { content: "{{NotaDeRodape}}"; font: 8pt "Segoe UI", Arial, sans-serif; color: #555; }
           @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #555; }
         }
+        {{CssComum}}
+        """;
+
+    /// <summary>
+    /// CSS comum aos relatórios: cores de fundo sempre impressas (a informação está na cor), uma folha por
+    /// &lt;section class="folha"&gt;, cabeçalho, cores dos Tipos de dia e tabelas de lista.
+    /// </summary>
+    private const string CssComum = """
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body { margin: 0; font: 9pt "Segoe UI", Arial, sans-serif; color: #111; }
         .folha { break-after: page; }
@@ -204,10 +313,19 @@ public sealed class Relatorios
         .em-aberto { background: repeating-linear-gradient(45deg, #fff3cd 0 3px, #ffd86b 3px 6px); }
         .domingo, .inativo { background: #f1f3f5; }
 
+        table { border-collapse: collapse; width: 100%; }
+        table.lista th, table.lista td { border: 1px solid #adb5bd; padding: 2px 5px; text-align: left; font-size: 8.5pt; }
+        table.lista th { background: #f1f3f5; }
+        table.lista .numero { text-align: center; }
+        table.lista tr { break-inside: avoid; }
+        .vazio { color: #555; font-style: italic; }
+        """;
+
+    /// <summary>Relatório mensal: legenda, grade do mês com células só de cor e as listas da página 2.</summary>
+    private const string CssDoRelatorioMensal = """
         .legenda { display: flex; flex-wrap: wrap; gap: 6px; font-size: 8pt; margin: 0 0 6px; }
         .legenda span { padding: 1px 6px; border: 1px solid #868e96; border-radius: 2px; }
 
-        table { border-collapse: collapse; width: 100%; }
         table.grade { border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
         table.grade th { font-size: 7pt; font-weight: 600; line-height: 1.1; }
         table.grade th.nome, table.grade td.nome { width: 34mm; text-align: left; font-size: 8pt; white-space: nowrap; overflow: hidden; }
@@ -218,11 +336,20 @@ public sealed class Relatorios
         table.grade th.total { width: 7.5mm; }
         table.grade td.total { text-align: center; font-size: 8pt; background: #f8f9fa; }
 
-        table.lista th, table.lista td { border: 1px solid #adb5bd; padding: 2px 5px; text-align: left; font-size: 8.5pt; }
-        table.lista th { background: #f1f3f5; }
-        table.lista .numero { text-align: center; }
         table.lista th.data { width: 16mm; } table.lista th.pessoa { width: 45mm; } table.lista th.situacao { width: 35mm; }
-        table.lista tr { break-inside: avoid; }
-        .vazio { color: #555; font-style: italic; }
+        """;
+
+    /// <summary>Ficha do funcionário: quem e o período no cabeçalho, lista de dias, quadro de resumo e assinaturas.</summary>
+    private const string CssDaFicha = """
+        .cabecalho .quem { font-size: 10pt; margin-top: 2px; }
+        .cabecalho .periodo { font-size: 8.5pt; color: #444; }
+        table.lista th.data { width: 16mm; } table.lista th.dia { width: 12mm; } table.lista th.situacao { width: 38mm; }
+        table.lista td { padding-top: 1px; padding-bottom: 1px; }
+        .resumo { border: 1px solid #495057; padding: 6px 8px; margin-top: 8px; break-inside: avoid; }
+        .resumo h2 { margin: 0 0 4px; }
+        .resumo .totais { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px 14px; font-size: 9pt; }
+        .resumo .totais b { float: right; }
+        .assinaturas { display: flex; gap: 40px; margin-top: 30px; break-inside: avoid; }
+        .assinaturas div { flex: 1; border-top: 1px solid #111; text-align: center; padding-top: 3px; font-size: 9pt; }
         """;
 }

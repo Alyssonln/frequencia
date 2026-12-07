@@ -240,39 +240,59 @@ public partial class GradeDoMesWindow : Window
 
     private void Voltar_Click(object sender, RoutedEventArgs e) => Close();
 
+    /// <summary>Exporta o Relatório mensal do mês exibido.</summary>
+    private async void Exportar_Click(object sender, RoutedEventArgs e) =>
+        await ExportarAsync("Relatório mensal", () => _ata.Relatorios.Mensal(_mes.Year, _mes.Month));
+
     /// <summary>
-    /// Exporta o Relatório mensal do mês exibido: avisa se há Dias em aberto, pergunta onde salvar
-    /// e imprime o HTML do núcleo em PDF.
+    /// Exporta a Ficha do funcionário do mês exibido: o Empregador escolhe um Funcionário ativo no mês ou Todos.
     /// </summary>
-    private async void Exportar_Click(object sender, RoutedEventArgs e)
+    private async void ExportarFicha_Click(object sender, RoutedEventArgs e)
     {
-        // async void: tudo dentro do try, senão uma falha derrubaria o programa.
+        var ativosNoMes = _ata.Grade.DoMes(_mes.Year, _mes.Month).Linhas.Select(l => l.Funcionario).ToList();
+        if (ativosNoMes.Count == 0)
+        {
+            Resultado.Foreground = Brushes.Firebrick;
+            Resultado.Text = "Nenhum Funcionário ativo neste mês: não há Ficha para exportar.";
+            return;
+        }
+        var escolha = new EscolherFichaWindow(ativosNoMes, _mes) { Owner = this };
+        if (escolha.ShowDialog() != true) return;
+        await ExportarAsync("Ficha do funcionário", () => _ata.Relatorios.Fichas(_mes.Year, _mes.Month, escolha.FuncionarioId));
+    }
+
+    /// <summary>
+    /// Gera o documento no núcleo, avisa se há Dias em aberto, pergunta onde salvar e imprime o HTML em PDF.
+    /// Nunca lança: chamado de handlers async void, uma falha derrubaria o programa.
+    /// </summary>
+    private async Task ExportarAsync(string nomeDoDocumento, Func<DocumentoParaImprimir> gerar)
+    {
         try
         {
-            var documento = _ata.Relatorios.Mensal(_mes.Year, _mes.Month);
+            var documento = gerar();
             if (documento.DiasEmAberto > 0)
             {
                 var resposta = MessageBox.Show(this,
                     $"Este mês tem {documento.DiasEmAberto} Dias em aberto. Exportar mesmo assim?",
-                    "Exportar Relatório mensal", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                    $"Exportar {nomeDoDocumento}", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (resposta != MessageBoxResult.Yes) return;
             }
 
             var salvarComo = new Microsoft.Win32.SaveFileDialog
             {
-                Title = "Salvar Relatório mensal",
+                Title = $"Salvar {nomeDoDocumento}",
                 FileName = documento.NomeSugerido,
                 DefaultExt = ".pdf",
                 Filter = "PDF (*.pdf)|*.pdf",
             };
             if (salvarComo.ShowDialog(this) != true) return;
 
-            BotaoExportar.IsEnabled = false;
+            BotaoExportar.IsEnabled = BotaoExportarFicha.IsEnabled = false;
             Resultado.Foreground = Brushes.DimGray;
             Resultado.Text = "Gerando o PDF…";
             await ImpressoraDePdf.ImprimirAsync(documento.Html, documento.Paisagem, salvarComo.FileName);
             Resultado.Foreground = Brushes.DarkGreen;
-            Resultado.Text = $"Relatório mensal salvo em {salvarComo.FileName}";
+            Resultado.Text = $"{nomeDoDocumento} salvo em {salvarComo.FileName}";
         }
         catch (Exception ex)
         {
@@ -282,7 +302,7 @@ public partial class GradeDoMesWindow : Window
         }
         finally
         {
-            BotaoExportar.IsEnabled = true;
+            BotaoExportar.IsEnabled = BotaoExportarFicha.IsEnabled = true;
         }
     }
 }

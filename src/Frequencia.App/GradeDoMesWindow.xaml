@@ -16,6 +16,8 @@
                 <Button DockPanel.Dock="Right" Content="◀ Voltar ao dia" Padding="10,4" IsCancel="True" Click="Voltar_Click"/>
                 <Button x:Name="BotaoExportar" DockPanel.Dock="Right" Content="Exportar Relatório mensal (PDF)…" Padding="10,4"
                         Margin="0,0,6,0" Click="Exportar_Click"/>
+                <Button x:Name="BotaoExportarFicha" DockPanel.Dock="Right" Content="Exportar Ficha do funcionário (PDF)…" Padding="10,4"
+                        Margin="0,0,6,0" Click="ExportarFicha_Click"/>
             </DockPanel>
             <WrapPanel x:Name="Legenda" DockPanel.Dock="Top" Margin="0,0,0,8"/>
             <!-- Altura fixa: a barra troca de conteúdo sem empurrar a grade enquanto o mouse arrasta. -->
