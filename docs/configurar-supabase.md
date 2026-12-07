@@ -70,7 +70,8 @@ O build copia o `supabase.json` para junto do `.exe`.
 
 ## O que foi configurado (para o PR)
 
-- Projeto Free em `sa-east-1`, cadastro público desligado.
+- Projeto Free `frequencia` em `ca-central-1` (Canadá; o passo 1 sugere São Paulo, mas qualquer região serve), cadastro público desligado (conferido: `disable_signup: true`).
 - Usuário dedicado de backup (e-mail/senha), confirmado manualmente.
 - Bucket privado `backups`.
 - Policies em `storage.objects` para `authenticated`: select, insert e delete só na pasta `auth.uid()`; sem update.
+- Verificado em 07/12/2026: login em "Configurar backup", "Fazer backup agora" com o rodapé atualizado e o arquivo na pasta do usuário em Storage → backups.
