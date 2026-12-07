@@ -1,0 +1,21 @@
+<Window x:Class="Frequencia.App.DiaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Registro de dia" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="16" Width="400">
+        <TextBlock x:Name="Titulo" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock x:Name="Subtitulo" Foreground="DimGray" Margin="0,0,0,12"/>
+        <UniformGrid x:Name="BotoesDeTipo" Columns="3" Margin="0,0,0,10"/>
+        <CheckBox x:Name="CampoExtra" Content="Dia extra (trabalhou a mais)" Margin="0,0,0,10"/>
+        <TextBlock Text="Observação"/>
+        <TextBox x:Name="CampoObservacao" Margin="0,2,0,8" TextWrapping="Wrap" AcceptsReturn="True" Height="54"
+                 VerticalScrollBarVisibility="Auto"/>
+        <TextBlock x:Name="Erro" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DockPanel LastChildFill="False">
+            <Button x:Name="BotaoLimpar" DockPanel.Dock="Left" Content="Limpar registro" Padding="10,4" Click="Limpar_Click"/>
+            <Button DockPanel.Dock="Right" Content="Salvar" Padding="14,4" IsDefault="True" Click="Salvar_Click"/>
+            <Button DockPanel.Dock="Right" Content="Cancelar" Padding="14,4" Margin="0,0,8,0" IsCancel="True"/>
+        </DockPanel>
+    </StackPanel>
+</Window>

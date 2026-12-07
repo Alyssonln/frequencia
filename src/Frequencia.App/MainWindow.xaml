@@ -1,44 +1,58 @@
 <Window x:Class="Frequencia.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ata de frequência" Height="560" Width="960" WindowStartupLocation="CenterScreen"
+        Title="Ata de frequência" Height="680" Width="1340" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="14">
-    <DockPanel Margin="12">
-        <TextBlock DockPanel.Dock="Top" Text="Funcionários" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="16"/>
-                <ColumnDefinition Width="320"/>
-            </Grid.ColumnDefinitions>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="#F0F0F0" BorderBrush="Gainsboro" BorderThickness="0,1,0,0" Padding="12,4">
+            <DockPanel LastChildFill="False">
+                <TextBlock x:Name="Rodape" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="Configurar backup…" Padding="8,2" Margin="6,0,0,0" Click="ConfigurarBackup_Click"/>
+                <Button x:Name="BotaoBackup" DockPanel.Dock="Right" Content="Fazer backup agora" Padding="8,2" Margin="6,0,0,0" Click="FazerBackup_Click"/>
+                <TextBlock x:Name="UltimoBackup" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            </DockPanel>
+        </Border>
 
-            <DataGrid x:Name="Lista" Grid.Column="0" AutoGenerateColumns="False" IsReadOnly="True"
-                      SelectionMode="Single" HeadersVisibility="Column" CanUserAddRows="False"
-                      SelectionChanged="Lista_SelectionChanged">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Nome" Binding="{Binding Nome}" Width="2*"/>
-                    <DataGridTextColumn Header="Cargo" Binding="{Binding Cargo}" Width="*"/>
-                    <DataGridTextColumn Header="Admissão" Binding="{Binding Admissao, StringFormat=dd/MM/yyyy}" Width="Auto"/>
-                    <DataGridTextColumn Header="Desligamento" Binding="{Binding Desligamento, StringFormat=dd/MM/yyyy}" Width="Auto"/>
-                </DataGrid.Columns>
-            </DataGrid>
+        <Border DockPanel.Dock="Right" Width="290" BorderBrush="Gainsboro" BorderThickness="1,0,0,0" Padding="12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Marcação em lote" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <Button DockPanel.Dock="Top" Padding="6,4" Margin="0,0,0,4"
+                        ToolTip="Na data exibida. Quem já tem registro não muda." Click="TodosTrabalharam_Click">
+                    <TextBlock Text="Marcar todos sem registro como Trabalhado" TextWrapping="Wrap" TextAlignment="Center"/>
+                </Button>
+                <Button DockPanel.Dock="Top" Content="Feriado para todos…" Padding="6,4" Margin="0,0,0,4" Click="FeriadoParaTodos_Click"/>
+                <Button DockPanel.Dock="Top" Content="Férias por período…" Padding="6,4" Margin="0,0,0,16" Click="FeriasPorPeriodo_Click"/>
+                <TextBlock x:Name="TituloDoMes" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <UniformGrid x:Name="MiniCalendario" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4"/>
+                <TextBlock DockPanel.Dock="Top" FontSize="11" Foreground="DimGray" Margin="0,0,0,14"
+                           Text="Amarelo: dia com pendência."/>
+                <TextBlock x:Name="TituloDosDiasEmAberto" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ListBox x:Name="ListaDeDiasEmAberto" KeyDown="ListaDeDiasEmAberto_KeyDown"
+                         ToolTip="Clique (ou Enter) para ir ao dia"/>
+            </DockPanel>
+        </Border>
 
-            <StackPanel Grid.Column="2">
-                <TextBlock x:Name="TituloDoFormulario" Text="Novo Funcionário" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="Nome"/>
-                <TextBox x:Name="CampoNome" Margin="0,2,0,8"/>
-                <TextBlock Text="Cargo (opcional)"/>
-                <TextBox x:Name="CampoCargo" Margin="0,2,0,8"/>
-                <TextBlock Text="Admissão"/>
-                <DatePicker x:Name="CampoAdmissao" Margin="0,2,0,8"/>
-                <TextBlock Text="Desligamento (deixe vazio se ainda trabalha)"/>
-                <DatePicker x:Name="CampoDesligamento" Margin="0,2,0,8"/>
-                <TextBlock x:Name="Erro" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Novo" Padding="14,4" Margin="0,0,8,0" Click="Novo_Click"/>
-                    <Button Content="Salvar" Padding="14,4" IsDefault="True" Click="Salvar_Click"/>
-                </StackPanel>
-            </StackPanel>
-        </Grid>
+        <Border x:Name="AvisoDeBackup" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFF3CD"
+                BorderBrush="#E0A800" BorderThickness="0,0,0,2" Padding="12,8">
+            <TextBlock x:Name="TextoDoAvisoDeBackup" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#664D03"/>
+        </Border>
+
+        <DockPanel Margin="12">
+            <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,4">
+                <Button DockPanel.Dock="Left" Content="◀ Dia anterior" Padding="10,4" Click="DiaAnterior_Click"/>
+                <Button DockPanel.Dock="Left" Content="Hoje" Padding="10,4" Margin="6,0" Click="Hoje_Click"/>
+                <Button DockPanel.Dock="Left" Content="Dia seguinte ▶" Padding="10,4" Click="DiaSeguinte_Click"/>
+                <TextBlock x:Name="TituloDoDia" DockPanel.Dock="Left" FontSize="20" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Margin="16,0,0,0"/>
+                <Button DockPanel.Dock="Right" Content="Funcionários…" Padding="10,4" Click="Funcionarios_Click"/>
+                <Button DockPanel.Dock="Right" Content="Grade do mês ▦" Padding="10,4" Margin="0,0,6,0" Click="GradeDoMes_Click"/>
+            </DockPanel>
+            <TextBlock x:Name="Aviso" DockPanel.Dock="Top" Foreground="DimGray" Margin="0,4,0,8"/>
+            <TextBlock x:Name="Erro" DockPanel.Dock="Top" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <TextBlock x:Name="Resultado" DockPanel.Dock="Top" Foreground="DarkGreen" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Linhas"/>
+            </ScrollViewer>
+        </DockPanel>
     </DockPanel>
 </Window>

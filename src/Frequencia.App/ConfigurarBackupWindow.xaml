@@ -1,0 +1,20 @@
+<Window x:Class="Frequencia.App.ConfigurarBackupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configurar backup" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="16" Width="380">
+        <TextBlock TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,10"
+                   Text="Entre com o usuário de backup do Supabase. A senha não fica guardada: o programa guarda só a sessão, protegida pelo Windows."/>
+        <TextBlock x:Name="Situacao" TextWrapping="Wrap" Margin="0,0,0,10"/>
+        <TextBlock Text="E-mail"/>
+        <TextBox x:Name="CampoEmail" Margin="0,2,0,8"/>
+        <TextBlock Text="Senha"/>
+        <PasswordBox x:Name="CampoSenha" Margin="0,2,0,8"/>
+        <TextBlock x:Name="Erro" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancelar" Padding="14,4" Margin="0,0,8,0" IsCancel="True"/>
+            <Button x:Name="BotaoEntrar" Content="Entrar" Padding="14,4" IsDefault="True" Click="Entrar_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

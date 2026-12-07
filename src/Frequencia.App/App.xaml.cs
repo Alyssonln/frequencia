@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using Frequencia.App.Backup;
 using Frequencia.Nucleo;
 
 namespace Frequencia.App;
@@ -16,7 +17,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         _ata = Ata.Abrir(CaminhoDoBanco, new RelogioDoSistema());
-        MainWindow = new MainWindow(_ata);
+        MainWindow = new MainWindow(_ata, new BackupDoPrograma(_ata, ConfiguracaoDoSupabase.CaminhoPadrao, SessaoProtegida.Padrao));
         MainWindow.Show();
     }
 

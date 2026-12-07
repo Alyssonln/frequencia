@@ -264,6 +264,8 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# ...mas não as pastas Backup do código-fonte.
+!src/**/Backup/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/
@@ -481,3 +483,6 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 .claude/
+
+# Endereço e publishable key do Supabase: preenchidos localmente (ver docs/configurar-supabase.md).
+src/Frequencia.App/supabase.json

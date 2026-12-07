@@ -1,0 +1,18 @@
+<Window x:Class="Frequencia.App.MaisWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Extra e Observação" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="16" Width="380">
+        <TextBlock x:Name="Titulo" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <TextBlock TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,10"
+                   Text="Campos em branco não mudam nada. O extra só vale para células de Dia trabalhado, e as células sem registro são ignoradas."/>
+        <CheckBox x:Name="CampoExtra" Content="Marcar como Dia extra" Margin="0,0,0,10"/>
+        <TextBlock Text="Observação para todas"/>
+        <TextBox x:Name="CampoObservacao" Margin="0,2,0,12" TextWrapping="Wrap" AcceptsReturn="True" Height="54"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancelar" Padding="14,4" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="Aplicar" Padding="14,4" IsDefault="True" Click="Aplicar_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

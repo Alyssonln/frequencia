@@ -17,6 +17,20 @@ namespace Frequencia.Nucleo.Persistencia.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.ConfiguracaoEntidade", b =>
+                {
+                    b.Property<string>("Chave")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Chave");
+
+                    b.ToTable("Configuracoes", (string)null);
+                });
+
             modelBuilder.Entity("Frequencia.Nucleo.Persistencia.FuncionarioEntidade", b =>
                 {
                     b.Property<int>("Id")
@@ -39,6 +53,45 @@ namespace Frequencia.Nucleo.Persistencia.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Funcionarios", (string)null);
+                });
+
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.RegistroDeDiaEntidade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Extra")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FuncionarioId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Observacao")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FuncionarioId", "Data")
+                        .IsUnique();
+
+                    b.ToTable("RegistrosDeDia", (string)null);
+                });
+
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.RegistroDeDiaEntidade", b =>
+                {
+                    b.HasOne("Frequencia.Nucleo.Persistencia.FuncionarioEntidade", null)
+                        .WithMany()
+                        .HasForeignKey("FuncionarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
