@@ -49,15 +49,13 @@
 
   /* Variante A — planilha */
   .gridwrap { overflow: auto; max-height: 62vh; }
-  table.grid { border-collapse: collapse; font-size: 12px; }
-  table.grid { border-collapse: separate; border-spacing: 0; }
-  table.grid th, table.grid td { border-right: 1px solid #868e96; border-bottom: 1px solid #868e96; text-align: center; }
-  table.grid tr > *:first-child { border-left: 1px solid #868e96; } table.grid tr:first-child > * { border-top: 1px solid #868e96; }
-  table.grid td.cell { box-shadow: inset 0 0 0 1px #fff; }
+  table.grid { border-collapse: separate; border-spacing: 3px; font-size: 12px; background: #fff; }
+  table.grid th, table.grid td { border: 1px solid #868e96; border-radius: 3px; text-align: center; }
+
   table.grid th { background: #f8f9fa; position: sticky; top: 0; z-index: 2; padding: 3px 0; font-weight: 600; }
   table.grid th.today { background: #1f6feb; color: #fff; }
   table.grid td.name, table.grid th.name { position: sticky; left: 0; background: #fff; text-align: left; padding: 4px 8px; min-width: 150px; z-index: 3; }
-  table.grid td.cell { width: 34px; height: 30px; cursor: pointer; position: relative; font-weight: 600; }
+  table.grid td.cell { width: 34px; min-width: 30px; height: 30px; cursor: pointer; position: relative; font-weight: 600; }
   table.grid td.cell.selc { outline: 3px solid #1f6feb; outline-offset: -3px; box-shadow: inset 0 0 0 40px rgba(31,111,235,.18); }
   table.grid td.cell:hover { outline: 2px solid #1f6feb; outline-offset: -2px; }
   td.cell .plus { position: absolute; top: 0; right: 2px; font-size: 10px; color: #0f5132; }
