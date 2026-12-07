@@ -23,5 +23,8 @@ public sealed record LinhaDoDia(Funcionario Funcionario, RegistroDeDia? Registro
 /// <summary>Uma pendência: data de segunda a sábado, até hoje, em que o Funcionário ativo ainda não tem Registro de dia.</summary>
 public sealed record DiaEmAberto(DateOnly Data, Funcionario Funcionario);
 
+/// <summary>Um Funcionário numa data: a célula da grade, onde cabe no máximo um Registro de dia.</summary>
+public sealed record DiaDoFuncionario(int FuncionarioId, DateOnly Data);
+
 /// <summary>O que o Empregador informa ao definir um Registro de dia.</summary>
 public sealed record DadosDoRegistro(TipoDeDia Tipo, bool Extra = false, string? Observacao = null);

@@ -64,6 +64,64 @@ public sealed class Lotes
         });
     }
 
+    /// <summary>
+    /// Seleção na grade → tipo: substitui o registro de cada célula em que o Funcionário está ativo
+    /// (sem extra e sem Observação). Células inativas são ignoradas. Devolve quantas foram alteradas.
+    /// </summary>
+    public int AplicarTipo(IEnumerable<DiaDoFuncionario> celulas, TipoDeDia tipo) => EmLote(() =>
+    {
+        var aplicadas = 0;
+        foreach (var (funcionario, data) in Ativas(celulas))
+        {
+            _registros.Preparar(funcionario, data, new DadosDoRegistro(tipo));
+            aplicadas++;
+        }
+        return aplicadas;
+    });
+
+    /// <summary>
+    /// Seleção na grade → "Mais…": só mexe nas células que já têm registro. O extra só é marcado em Dia trabalhado
+    /// (e nunca desmarcado aqui); a Observação só é aplicada se não estiver em branco. Devolve quantas células mudaram de fato.
+    /// </summary>
+    public int AplicarExtraEObservacao(IEnumerable<DiaDoFuncionario> celulas, bool marcarExtra, string? observacao) => EmLote(() =>
+    {
+        var novaObservacao = string.IsNullOrWhiteSpace(observacao) ? null : observacao.Trim();
+        var alteradas = 0;
+        foreach (var (funcionario, data) in Ativas(celulas))
+        {
+            if (_registros.Obter(funcionario.Id, data) is not { } atual) continue;
+            var extra = atual.Extra || (marcarExtra && atual.Tipo == TipoDeDia.Trabalhado);
+            var observacaoFinal = novaObservacao ?? atual.Observacao;
+            if (extra == atual.Extra && observacaoFinal == atual.Observacao) continue;
+            _registros.Preparar(funcionario, data, new DadosDoRegistro(atual.Tipo, extra, observacaoFinal));
+            alteradas++;
+        }
+        return alteradas;
+    });
+
+    /// <summary>Seleção na grade → "Limpar registros": apaga o registro de cada célula que tem. Devolve quantos foram apagados.</summary>
+    public int Limpar(IEnumerable<DiaDoFuncionario> celulas) => EmLote(() =>
+    {
+        var limpas = 0;
+        foreach (var celula in celulas.Distinct())
+            if (_registros.PrepararLimpeza(celula.FuncionarioId, celula.Data))
+                limpas++;
+        return limpas;
+    });
+
+    /// <summary>As células distintas do conjunto em que o Funcionário está ativo, com o Funcionário já carregado.</summary>
+    private IEnumerable<(Funcionario Funcionario, DateOnly Data)> Ativas(IEnumerable<DiaDoFuncionario> celulas)
+    {
+        var funcionarios = new Dictionary<int, Funcionario>();
+        foreach (var celula in celulas.Distinct())
+        {
+            if (!funcionarios.TryGetValue(celula.FuncionarioId, out var funcionario))
+                funcionarios[celula.FuncionarioId] = funcionario = _funcionarios.Obter(celula.FuncionarioId);
+            if (funcionario.AtivoEm(celula.Data))
+                yield return (funcionario, celula.Data);
+        }
+    }
+
     /// <summary>Prepara e grava tudo junto; se algo falhar no meio, nada do lote fica pendente.</summary>
     private int EmLote(Func<int> preparar)
     {

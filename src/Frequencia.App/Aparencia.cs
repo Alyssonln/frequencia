@@ -43,6 +43,9 @@ internal static class Aparencia
         ],
     });
 
+    /// <summary>Azul-claro da barra de ações da seleção múltipla na grade.</summary>
+    public static readonly Brush FundoDaSelecao = Pincel(0xE7, 0xF0, 0xFD);
+
     /// <summary>Cinza-claro do domingo sem registro e das datas inativas.</summary>
     public static readonly Brush DiaApagado = Pincel(0xF1, 0xF3, 0xF5);
 

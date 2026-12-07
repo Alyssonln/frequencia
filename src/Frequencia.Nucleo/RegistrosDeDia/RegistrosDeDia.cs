@@ -108,9 +108,16 @@ public sealed class RegistrosDeDia
     /// <summary>Apaga o Registro de dia, se houver. A data volta a não ter registro.</summary>
     public void Limpar(int funcionarioId, DateOnly data)
     {
-        if (Buscar(funcionarioId, data) is not { } entidade) return;
+        if (PrepararLimpeza(funcionarioId, data))
+            _db.SalvarOuDescartar();
+    }
+
+    /// <summary>Marca o registro para apagar, sem gravar. Devolve falso se a data não tinha registro.</summary>
+    internal bool PrepararLimpeza(int funcionarioId, DateOnly data)
+    {
+        if (Buscar(funcionarioId, data) is not { } entidade) return false;
         _db.RegistrosDeDia.Remove(entidade);
-        _db.SalvarOuDescartar();
+        return true;
     }
 
     private RegistroDeDiaEntidade? Buscar(int funcionarioId, DateOnly data) =>

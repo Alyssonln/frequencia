@@ -9,7 +9,8 @@ namespace Frequencia.App;
 
 /// <summary>
 /// Grade do mês: Funcionários nas linhas, dias nas colunas, células só com cor e os totais do mês.
-/// Clique numa célula ativa abre a janelinha do dia. Só desenha o que o núcleo devolve.
+/// Clique numa célula ativa abre a janelinha do dia; a seleção múltipla fica em GradeDoMesWindow.Selecao.cs.
+/// Só desenha o que o núcleo devolve.
 /// </summary>
 public partial class GradeDoMesWindow : Window
 {
@@ -38,6 +39,7 @@ public partial class GradeDoMesWindow : Window
         _mes = new DateOnly(ano, mes, 1);
         InitializeComponent();
         MontarLegenda();
+        MontarBotoesDeTipoDaSelecao();
         Recarregar();
     }
 
@@ -68,6 +70,7 @@ public partial class GradeDoMesWindow : Window
         var grade = _ata.Grade.DoMes(_mes.Year, _mes.Month);
         var hoje = _ata.Relogio.Hoje;
 
+        EsquecerCelulas();
         Tabela.Children.Clear();
         Tabela.ColumnDefinitions.Clear();
         Tabela.RowDefinitions.Clear();
@@ -101,7 +104,7 @@ public partial class GradeDoMesWindow : Window
             Tabela.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Colocar(NomeDoFuncionario(linha.Funcionario), r, 0);
             for (var c = 0; c < linha.Celulas.Count; c++)
-                Colocar(Celula(linha.Funcionario, linha.Celulas[c]), r, 1 + c);
+                Colocar(Celula(linha.Funcionario, linha.Celulas[c], new Posicao(l, c)), r, 1 + c);
             for (var t = 0; t < Totais.Length; t++)
             {
                 var (_, valorDe, destacar) = Totais[t];
@@ -151,7 +154,7 @@ public partial class GradeDoMesWindow : Window
         return texto;
     }
 
-    private UIElement Celula(Funcionario funcionario, CelulaDaGrade celula)
+    private UIElement Celula(Funcionario funcionario, CelulaDaGrade celula, Posicao posicao)
     {
         var conteudo = new Grid();
         if (celula.Extra)
@@ -182,7 +185,11 @@ public partial class GradeDoMesWindow : Window
             Cursor = celula.Inativo ? Cursors.Arrow : Cursors.Hand,
         };
         if (!celula.Inativo)
-            borda.MouseLeftButtonDown += (_, _) => AbrirDia(funcionario, celula.Data);
+        {
+            borda.Tag = posicao;
+            Lembrar(posicao, new CelulaNaTela(funcionario, celula.Data, borda));
+            borda.MouseLeftButtonDown += (_, e) => IniciarSelecao(posicao, e);
+        }
         return borda;
     }
 
@@ -220,12 +227,14 @@ public partial class GradeDoMesWindow : Window
     private void MesAnterior_Click(object sender, RoutedEventArgs e)
     {
         _mes = _mes.AddMonths(-1);
+        Resultado.Text = "";
         Recarregar();
     }
 
     private void MesSeguinte_Click(object sender, RoutedEventArgs e)
     {
         _mes = _mes.AddMonths(1);
+        Resultado.Text = "";
         Recarregar();
     }
 
