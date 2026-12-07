@@ -181,8 +181,8 @@ public sealed class RegistrosDeDiaTestes : IDisposable
 
         Assert.Equal(
             [
-                new LinhaDoDia(carla, null),
-                new LinhaDoDia(fabio, new RegistroDeDia(fabio.Id, Segunda, TipoDeDia.Folga, false, "Folga pelo sábado")),
+                new LinhaDoDia(carla, null, EmAberto: true),
+                new LinhaDoDia(fabio, new RegistroDeDia(fabio.Id, Segunda, TipoDeDia.Folga, false, "Folga pelo sábado"), EmAberto: false),
             ],
             dia);
     }

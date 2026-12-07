@@ -10,7 +10,7 @@
 
 **Folga**: Registro de dia indicando que o Funcionário não trabalhou naquela data por concessão do Empregador.
 
-**Dia em aberto**: data de segunda a sábado em que um Funcionário ainda não tem Registro de dia. É uma pendência que o Empregador precisa resolver. Domingo nunca fica em aberto, mas pode receber um Registro de dia (por exemplo, um Dia extra).
+**Dia em aberto**: data de segunda a sábado, até hoje, em que um Funcionário ativo ainda não tem Registro de dia. Datas futuras nunca ficam em aberto. É uma pendência que o Empregador precisa resolver. Domingo nunca fica em aberto, mas pode receber um Registro de dia (por exemplo, um Dia extra).
 
 **Ata de frequência**: o conjunto dos Registros de dia. É um controle interno do Empregador, não um registro de ponto com valor legal.
 

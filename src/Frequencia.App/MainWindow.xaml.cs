@@ -25,6 +25,9 @@ public partial class MainWindow : Window
         (TipoDeDia.Feriado, "Feriado", Color.FromRgb(0xD6, 0xD6, 0xD6)),
     ];
 
+    /// <summary>Amarelo das pendências (Dia em aberto), como no protótipo.</summary>
+    private static readonly Brush CorDePendencia = new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xA8));
+
     private readonly Ata _ata;
     private DateOnly _data;
 
@@ -58,12 +61,88 @@ public partial class MainWindow : Window
             Linhas.Children.Add(new TextBlock { Text = "Nenhum Funcionário ativo nesta data.", Foreground = Brushes.DimGray });
         foreach (var linha in dia)
             Linhas.Children.Add(MontarLinha(linha));
+
+        MostrarDiasEmAberto(_ata.Registros.ListarDiasEmAberto());
+    }
+
+    private void MostrarDiasEmAberto(IReadOnlyList<DiaEmAberto> diasEmAberto)
+    {
+        TituloDosDiasEmAberto.Text = $"Dias em aberto ({diasEmAberto.Count})";
+        Rodape.Text = diasEmAberto.Count == 0
+            ? "Nenhum Dia em aberto."
+            : $"Dias em aberto: {diasEmAberto.Count}";
+
+        ListaDeDiasEmAberto.ItemsSource = diasEmAberto
+            .Select(d =>
+            {
+                var item = new ListBoxItem
+                {
+                    Content = $"{d.Data.ToString("ddd dd/MM/yyyy", PtBr)} — {d.Funcionario.Nome}",
+                    Tag = d.Data,
+                    FontWeight = d.Data == _data ? FontWeights.SemiBold : FontWeights.Normal,
+                };
+                // Navega no clique, não na seleção: assim as setas do teclado só percorrem a lista.
+                item.PreviewMouseLeftButtonUp += (_, _) => IrPara(d.Data);
+                return item;
+            })
+            .ToList();
+
+        MontarMiniCalendario(diasEmAberto.Select(d => d.Data).ToHashSet());
+    }
+
+    /// <summary>O mês da data mostrada, de domingo a sábado, com as datas pendentes em amarelo. Clicar leva ao dia.</summary>
+    private void MontarMiniCalendario(HashSet<DateOnly> comPendencia)
+    {
+        var primeiro = new DateOnly(_data.Year, _data.Month, 1);
+        TituloDoMes.Text = primeiro.ToString("MMMM 'de' yyyy", PtBr);
+        MiniCalendario.Children.Clear();
+
+        foreach (var letra in new[] { "D", "S", "T", "Q", "Q", "S", "S" })
+            MiniCalendario.Children.Add(new TextBlock
+            {
+                Text = letra, FontSize = 11, Foreground = Brushes.DimGray, HorizontalAlignment = HorizontalAlignment.Center,
+            });
+        for (var i = 0; i < (int)primeiro.DayOfWeek; i++)
+            MiniCalendario.Children.Add(new Border());
+
+        for (var data = primeiro; data.Month == primeiro.Month; data = data.AddDays(1))
+        {
+            var destino = data;
+            var botao = new Button
+            {
+                Content = data.Day.ToString(PtBr),
+                FontSize = 12,
+                Margin = new Thickness(1),
+                Padding = new Thickness(0, 2, 0, 2),
+                Background = comPendencia.Contains(data) ? CorDePendencia : Brushes.White,
+                BorderBrush = data == _data ? Brushes.Black : Brushes.Gainsboro,
+                BorderThickness = new Thickness(data == _data ? 2 : 1),
+                FontWeight = data == _ata.Relogio.Hoje ? FontWeights.Bold : FontWeights.Normal,
+                ToolTip = comPendencia.Contains(data) ? "Tem Dia em aberto" : null,
+            };
+            botao.Click += (_, _) => IrPara(destino);
+            MiniCalendario.Children.Add(botao);
+        }
+    }
+
+    private void ListaDeDiasEmAberto_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && ListaDeDiasEmAberto.SelectedItem is ListBoxItem { Tag: DateOnly data })
+            IrPara(data);
     }
 
     private UIElement MontarLinha(LinhaDoDia linha)
     {
-        var (funcionario, registro) = linha;
-        var grade = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        var (funcionario, registro, emAberto) = linha;
+        var grade = new Grid();
+        var fundo = new Border
+        {
+            Child = grade,
+            Margin = new Thickness(0, 0, 0, 4),
+            Padding = new Thickness(6, 3, 6, 3),
+            Background = emAberto ? CorDePendencia : Brushes.Transparent,
+            ToolTip = emAberto ? "Dia em aberto: falta marcar" : null,
+        };
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -141,7 +220,7 @@ public partial class MainWindow : Window
         limpar.Click += (_, _) => Executar(() => _ata.Registros.Limpar(funcionario.Id, _data));
         Colocar(grade, limpar, 4);
 
-        return grade;
+        return fundo;
     }
 
     private static void Colocar(Grid grade, UIElement elemento, int coluna)

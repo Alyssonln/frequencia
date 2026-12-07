@@ -7,19 +7,58 @@ public sealed class RegistrosDeDia
 {
     private readonly FrequenciaDbContext _db;
     private readonly CadastroDeFuncionarios _funcionarios;
+    private readonly IRelogio _relogio;
 
-    internal RegistrosDeDia(FrequenciaDbContext db, CadastroDeFuncionarios funcionarios)
+    internal RegistrosDeDia(FrequenciaDbContext db, CadastroDeFuncionarios funcionarios, IRelogio relogio)
     {
         _db = db;
         _funcionarios = funcionarios;
+        _relogio = relogio;
     }
+
+    /// <summary>
+    /// Todos os Dias em aberto até hoje, por data e depois por nome: de segunda a sábado,
+    /// entre a Admissão e o Desligamento (se houver), sem Registro de dia.
+    /// </summary>
+    public IReadOnlyList<DiaEmAberto> ListarDiasEmAberto()
+    {
+        var hoje = _relogio.Hoje;
+        var registrados = _db.RegistrosDeDia
+            .Where(r => r.Data <= hoje)
+            .Select(r => new { r.FuncionarioId, r.Data })
+            .AsEnumerable()
+            .Select(r => (r.FuncionarioId, r.Data))
+            .ToHashSet();
+
+        return _funcionarios.Listar()
+            .SelectMany(f => DatasQuePodemFicarEmAberto(f, hoje)
+                .Where(d => !registrados.Contains((f.Id, d)))
+                .Select(d => new DiaEmAberto(d, f)))
+            .OrderBy(d => d.Data) // estável: mantém a ordem alfabética dentro de cada data
+            .ToList();
+    }
+
+    private static IEnumerable<DateOnly> DatasQuePodemFicarEmAberto(Funcionario funcionario, DateOnly hoje)
+    {
+        var ultima = funcionario.Desligamento is { } desligamento && desligamento < hoje ? desligamento : hoje;
+        for (var data = funcionario.Admissao; data <= ultima; data = data.AddDays(1))
+            if (PodeFicarEmAberto(data, hoje))
+                yield return data;
+    }
+
+    /// <summary>Domingo e datas futuras nunca ficam em aberto.</summary>
+    private static bool PodeFicarEmAberto(DateOnly data, DateOnly hoje) =>
+        data.DayOfWeek != DayOfWeek.Sunday && data <= hoje;
 
     /// <summary>Uma linha por Funcionário ativo na data, em ordem alfabética, com o Registro de dia, se houver.</summary>
     public IReadOnlyList<LinhaDoDia> ListarDia(DateOnly data)
     {
         var registros = _db.RegistrosDeDia.Where(r => r.Data == data).ToDictionary(r => r.FuncionarioId, r => r.ParaRegistro());
+        var podeFicarEmAberto = PodeFicarEmAberto(data, _relogio.Hoje);
         return _funcionarios.ListarAtivosEm(data)
-            .Select(f => new LinhaDoDia(f, registros.GetValueOrDefault(f.Id)))
+            .Select(f => registros.GetValueOrDefault(f.Id) is { } registro
+                ? new LinhaDoDia(f, registro, EmAberto: false)
+                : new LinhaDoDia(f, null, podeFicarEmAberto))
             .ToList();
     }
 

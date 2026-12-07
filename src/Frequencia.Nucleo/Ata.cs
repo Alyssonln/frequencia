@@ -16,7 +16,7 @@ public sealed class Ata : IDisposable
         _db = db;
         Relogio = relogio;
         Funcionarios = new CadastroDeFuncionarios(db, relogio);
-        Registros = new RegistrosDeDia(db, Funcionarios);
+        Registros = new RegistrosDeDia(db, Funcionarios, relogio);
     }
 
     public IRelogio Relogio { get; }
