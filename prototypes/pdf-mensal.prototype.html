@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!--
+  PROTÓTIPO DESCARTÁVEL — não é código de produção.
+  Pergunta: como deve ser o PDF mensal da Ata de frequência?
+  Três variantes trocadas por ?variant=A|B|C ou pela barra flutuante (← →).
+  O programa real monta o relatório em HTML e o WebView2 imprime em PDF, então isto já é bem próximo do resultado.
+  "Imprimir / Salvar PDF" (Ctrl+P) mostra a paginação de verdade. Dados fictícios de dezembro/2026.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PROTÓTIPO — PDF mensal</title>
+<style id="pagestyle"></style>
+<style>
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 11px "Segoe UI", Arial, sans-serif; color: #111; background: #6c757d; }
+  .sheet { background: #fff; margin: 20px auto; padding: 12mm; box-shadow: 0 4px 18px rgba(0,0,0,.4); overflow: hidden; }
+  .landscape { width: 297mm; min-height: 210mm; } .portrait { width: 210mm; min-height: 297mm; }
+  @media print { body { background: #fff; } .sheet { margin: 0; box-shadow: none; min-height: 0; page-break-after: always; } #switcher, .hint { display: none; } }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 8px; }
+  .hdr h1 { font-size: 16px; margin: 0; } .hdr .emp { font-size: 12px; } .hdr .r { text-align: right; font-size: 10px; color: #444; }
+  .foot { margin-top: 8px; font-size: 9px; color: #555; display: flex; justify-content: space-between; border-top: 1px solid #aaa; padding-top: 4px; }
+  .t-T { background: #d1e7dd; } .t-F { background: #cfe2ff; } .t-X { background: #f8d7da; } .t-A { background: #ffe5d0; } .t-V { background: #e2d9f3; } .t-H { background: #dee2e6; }
+  .open { background: repeating-linear-gradient(45deg, #fff3cd, #fff3cd 3px, #ffe69c 3px, #ffe69c 6px); }
+  .sun { background: #f1f3f5; } .na { background: #fff; color: #bbb; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 9px; margin: 6px 0; } .legend span { padding: 1px 5px; border: 1px solid #888; border-radius: 2px; }
+  table { border-collapse: collapse; width: 100%; }
+  table.g th, table.g td { border: 1px solid #666; text-align: center; padding: 0; height: 18px; font-size: 9px; }
+  table.g th { background: #f1f3f5; } table.g td.n { text-align: left; padding: 0 4px; white-space: nowrap; font-size: 10px; }
+  table.g td.c { position: relative; font-weight: 600; width: 18px; }
+  table.g td.c sup { position: absolute; top: -1px; right: 1px; font-size: 8px; }
+  table.g td.s { background: #fafafa; width: 22px; }
+  table.l th, table.l td { border: 1px solid #999; padding: 2px 5px; text-align: left; font-size: 10px; }
+  table.l th { background: #f1f3f5; }
+  .box { border: 1px solid #666; padding: 6px 8px; margin-top: 8px; }
+  .sumgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 12px; font-size: 11px; } .sumgrid b { float: right; }
+  .sign { display: flex; gap: 40px; margin-top: 28px; } .sign div { flex: 1; border-top: 1px solid #111; text-align: center; padding-top: 3px; font-size: 10px; }
+  h2 { font-size: 12px; margin: 10px 0 4px; }
+  #switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; border-radius: 999px; padding: 6px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); z-index: 100; font: 13px "Segoe UI", sans-serif; }
+  #switcher button { background: #333; color: #fff; border: none; border-radius: 999px; min-width: 30px; height: 30px; padding: 0 10px; cursor: pointer; }
+  #switcher .lbl { min-width: 300px; text-align: center; }
+  .hint { text-align: center; color: #fff; font: 12px "Segoe UI", sans-serif; padding-top: 10px; }
+</style>
+</head>
+<body>
+<div class="hint">Cada folha branca = uma página A4 do PDF. Use "Imprimir / Salvar PDF" para ver a paginação real.</div>
+<div id="doc"></div>
+<div id="switcher"><button id="prev">◀</button><span class="lbl" id="vlabel"></span><button id="next">▶</button><button onclick="window.print()">Imprimir / Salvar PDF</button></div>
+<script>
+const EMPRESA = "Empresa Exemplo Ltda", Y = 2026, M = 11, TODAY = new Date(2026, 11, 7), GERADO = "07/12/2026 17:50";
+const TYPES = { T: "Trabalhado", F: "Folga", X: "Falta", A: "Atestado", V: "Férias", H: "Feriado" };
+const DOW = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const emps = [
+  { id: 1, nome: "Ana Souza", cargo: "Vendedora", adm: "2024-03-01" }, { id: 2, nome: "Bruno Lima", cargo: "Estoquista", adm: "2023-08-15" },
+  { id: 3, nome: "Carla Dias", cargo: "Caixa", adm: "2026-12-03" }, { id: 4, nome: "Diego Alves", cargo: "Motorista", adm: "2025-01-10" },
+  { id: 5, nome: "Elisa Rocha", cargo: "Vendedora", adm: "2022-05-02", desl: "2026-12-04" }, { id: 6, nome: "Fábio Nunes", cargo: "Gerente", adm: "2021-02-01" },
+];
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const fmt = d => `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+const days = Array.from({ length: 31 }, (_, i) => new Date(Y, M, i + 1));
+const active = (e, d) => iso(d) >= e.adm && (!e.desl || iso(d) <= e.desl);
+// mês "fechado" de exemplo: dezembro inteiro preenchido, com algumas pendências até hoje
+const rec = {};
+emps.forEach(e => days.forEach(d => { if (active(e, d) && d.getDay() !== 0 && d <= new Date(2026, 11, 23)) rec[e.id + iso(d)] = { t: "T" }; }));
+const set = (id, day, r) => rec[id + iso(new Date(Y, M, day))] = r;
+set(1, 2, { t: "T", obs: "Atraso: chegou 08:10" }); set(2, 4, { t: "F", obs: "Folga pelo sábado 28/11" }); set(4, 3, { t: "A", obs: "Consulta médica" });
+set(2, 13, { t: "T", extra: true, obs: "Inventário no domingo" }); set(6, 13, { t: "T", extra: true });
+set(4, 9, { t: "X" }); set(1, 15, { t: "T", obs: "Atraso: chegou 07:55" });
+[8].forEach(day => emps.forEach(e => { if (active(e, new Date(Y, M, day))) set(e.id, day, { t: "H", obs: day === 8 ? "Feriado municipal" : undefined }); }));
+for (let day = 14; day <= 23; day++) if (new Date(Y, M, day).getDay() !== 0) set(1, day, { t: "V" });
+delete rec[4 + "2026-12-05"]; delete rec[3 + "2026-12-04"];
+const isOpen = (e, d) => d.getDay() !== 0 && active(e, d) && !rec[e.id + iso(d)] && d <= new Date(2026, 11, 23);
+const r = (e, d) => rec[e.id + iso(d)];
+function sum(e) { const s = { T: 0, extra: 0, F: 0, X: 0, A: 0, V: 0, H: 0, open: 0 }; days.forEach(d => { const x = r(e, d); if (x) { s[x.t]++; if (x.extra) s.extra++; } else if (isOpen(e, d)) s.open++; }); return s; }
+const obsAll = () => { const o = []; days.forEach(d => emps.forEach(e => { const x = r(e, d); if (x?.obs) o.push({ d, e, x }); })); return o; };
+const header = (sub, right = "") => `<div class="hdr"><div><h1>Ata de frequência — Dezembro de 2026</h1><div class="emp">${EMPRESA}${sub ? " · " + sub : ""}</div></div><div class="r">${right}Gerado em ${GERADO}</div></div>`;
+const foot = (p, n) => `<div class="foot"><span>Controle interno de frequência — não é registro de ponto.</span><span>Página ${p} de ${n}</span></div>`;
+const legend = () => `<div class="legend">${Object.entries(TYPES).map(([k, v]) => `<span class="t-${k}">${k} = ${v}</span>`).join("")}<span class="open">em aberto</span><span>¹ = dia extra</span><span>* = tem observação</span></div>`;
+function grid() {
+  let h = `<table class="g"><tr><th style="text-align:left;padding-left:4px">Funcionário</th>${days.map(d => `<th>${d.getDate()}<br>${DOW[d.getDay()][0]}</th>`).join("")}<th>T</th><th>¹</th><th>F</th><th>X</th><th>A</th><th>V</th><th>H</th><th>Ab.</th></tr>`;
+  emps.forEach(e => { const s = sum(e);
+    h += `<tr><td class="n">${e.nome}${e.desl ? ` <small>(desl. ${fmt(new Date(e.desl + "T00:00"))})</small>` : ""}</td>`;
+    days.forEach(d => { const x = r(e, d); const cls = x ? "t-" + x.t : isOpen(e, d) ? "open" : !active(e, d) ? "na" : d.getDay() === 0 ? "sun" : "";
+      h += `<td class="c ${cls}">${x ? x.t : ""}${x?.extra ? "<sup>¹</sup>" : ""}${x?.obs ? "<sup>*</sup>" : ""}</td>`; });
+    h += [s.T, s.extra, s.F, s.X, s.A, s.V, s.H, s.open].map(v => `<td class="s">${v}</td>`).join("") + `</tr>`; });
+  return h + `</table>`;
+}
+// ---- A: grade única, paisagem, 1 página ----
+function VariantA() {
+  const o = obsAll();
+  return `<div class="sheet landscape">${header("Todos os funcionários")}${legend()}${grid()}
+    <h2>Observações do mês</h2><table class="l"><tr><th style="width:60px">Data</th><th style="width:160px">Funcionário</th><th>Observação</th></tr>${o.map(x => `<tr><td>${fmt(x.d)}</td><td>${x.e.nome}</td><td>${x.x.obs}</td></tr>`).join("")}</table>${foot(1, 1)}</div>`;
+}
+// ---- B: uma página por funcionário, retrato ----
+function VariantB() {
+  return emps.map((e, i) => { const s = sum(e);
+    const rows = days.filter(d => active(e, d)).map(d => { const x = r(e, d); return `<tr class="${d.getDay() === 0 ? "sun" : ""}"><td>${fmt(d)}</td><td>${DOW[d.getDay()]}</td><td class="${x ? "t-" + x.t : isOpen(e, d) ? "open" : ""}">${x ? TYPES[x.t] + (x.extra ? " (extra)" : "") : isOpen(e, d) ? "em aberto" : ""}</td><td>${x?.obs || ""}</td></tr>`; }).join("");
+    return `<div class="sheet portrait">${header(`${e.nome} — ${e.cargo}`, `Admissão: ${fmt(new Date(e.adm + "T00:00"))}/${e.adm.slice(0, 4)}${e.desl ? ` · Desligamento: ${fmt(new Date(e.desl + "T00:00"))}` : ""}<br>`)}
+      <table class="l"><tr><th style="width:50px">Data</th><th style="width:40px">Dia</th><th style="width:120px">Situação</th><th>Observação</th></tr>${rows}</table>
+      <div class="box"><b>Resumo do mês</b><div class="sumgrid" style="margin-top:4px"><span>Trabalhados <b>${s.T}</b></span><span>Dias extras <b>${s.extra}</b></span><span>Folgas <b>${s.F}</b></span><span>Faltas <b>${s.X}</b></span><span>Atestados <b>${s.A}</b></span><span>Férias <b>${s.V}</b></span><span>Feriados <b>${s.H}</b></span><span>Em aberto <b>${s.open}</b></span></div></div>
+      <div class="sign"><div>Empregador</div><div>${e.nome}</div></div>${foot(i + 1, emps.length)}</div>`; }).join("");
+}
+// ---- C: grade + página de resumo e observações, paisagem, 2 páginas ----
+function VariantC() {
+  const o = obsAll();
+  const sumRows = emps.map(e => { const s = sum(e); return `<tr><td>${e.nome}</td><td>${e.cargo}</td>${[s.T, s.extra, s.F, s.X, s.A, s.V, s.H, s.open].map(v => `<td style="text-align:center">${v}</td>`).join("")}</tr>`; }).join("");
+  return `<div class="sheet landscape">${header("Todos os funcionários")}${legend()}${grid()}${foot(1, 2)}</div>
+    <div class="sheet landscape">${header("Resumo e observações")}
+      <h2>Resumo por funcionário</h2><table class="l"><tr><th>Funcionário</th><th>Cargo</th><th>Trabalhados</th><th>Extras</th><th>Folgas</th><th>Faltas</th><th>Atestados</th><th>Férias</th><th>Feriados</th><th>Em aberto</th></tr>${sumRows}</table>
+      <h2>Observações</h2><table class="l"><tr><th style="width:60px">Data</th><th style="width:160px">Funcionário</th><th style="width:110px">Situação</th><th>Observação</th></tr>${o.map(x => `<tr><td>${fmt(x.d)}</td><td>${x.e.nome}</td><td>${TYPES[x.x.t]}${x.x.extra ? " (extra)" : ""}</td><td>${x.x.obs}</td></tr>`).join("")}</table>
+      ${foot(2, 2)}</div>`;
+}
+const VARIANTS = { A: ["Grade única + observações (paisagem, 1 pág.)", VariantA, "landscape"], B: ["Uma página por funcionário (retrato)", VariantB, "portrait"], C: ["Grade + página de resumo/observações (paisagem, 2 pág.)", VariantC, "landscape"] };
+const keys = Object.keys(VARIANTS);
+let cur = new URLSearchParams(location.search).get("variant") || "A"; if (!VARIANTS[cur]) cur = "A";
+function sw(v) { cur = v; try { const u = new URL(location); u.searchParams.set("variant", v); history.replaceState(null, "", u); } catch {} render(); }
+function render() {
+  document.getElementById("pagestyle").textContent = `@page { size: A4 ${VARIANTS[cur][2]}; margin: 0; }`;
+  document.getElementById("doc").innerHTML = VARIANTS[cur][1]();
+  document.getElementById("vlabel").textContent = `${cur} — ${VARIANTS[cur][0]}`;
+}
+document.getElementById("prev").onclick = () => sw(keys[(keys.indexOf(cur) + keys.length - 1) % keys.length]);
+document.getElementById("next").onclick = () => sw(keys[(keys.indexOf(cur) + 1) % keys.length]);
+document.addEventListener("keydown", ev => { if (ev.key === "ArrowLeft") document.getElementById("prev").click(); if (ev.key === "ArrowRight") document.getElementById("next").click(); });
+render();
+</script>
+</body>
+</html>
