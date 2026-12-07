@@ -46,7 +46,7 @@ public sealed class RegistrosDeDia
     }
 
     /// <summary>Domingo e datas futuras nunca ficam em aberto.</summary>
-    private static bool PodeFicarEmAberto(DateOnly data, DateOnly hoje) =>
+    internal static bool PodeFicarEmAberto(DateOnly data, DateOnly hoje) =>
         data.DayOfWeek != DayOfWeek.Sunday && data <= hoje;
 
     /// <summary>Uma linha por Funcionário ativo na data, em ordem alfabética, com o Registro de dia, se houver.</summary>

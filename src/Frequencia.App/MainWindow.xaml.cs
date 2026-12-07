@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,20 +12,6 @@ namespace Frequencia.App;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
-
-    private static readonly (TipoDeDia Tipo, string Rotulo, Color Cor)[] Tipos =
-    [
-        (TipoDeDia.Trabalhado, "Trabalhado", Color.FromRgb(0xC8, 0xEB, 0xC8)),
-        (TipoDeDia.Folga, "Folga", Color.FromRgb(0xC6, 0xDF, 0xF7)),
-        (TipoDeDia.Falta, "Falta", Color.FromRgb(0xF6, 0xC4, 0xC4)),
-        (TipoDeDia.Atestado, "Atestado", Color.FromRgb(0xFB, 0xD9, 0xB0)),
-        (TipoDeDia.Ferias, "Férias", Color.FromRgb(0xDD, 0xCC, 0xF2)),
-        (TipoDeDia.Feriado, "Feriado", Color.FromRgb(0xD6, 0xD6, 0xD6)),
-    ];
-
-    /// <summary>Amarelo das pendências (Dia em aberto), como no protótipo.</summary>
-    private static readonly Brush CorDePendencia = new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xA8));
 
     private readonly Ata _ata;
     private DateOnly _data;
@@ -51,7 +36,7 @@ public partial class MainWindow : Window
 
     private void Recarregar()
     {
-        TituloDoDia.Text = _data.ToString("dddd, d 'de' MMMM 'de' yyyy", PtBr);
+        TituloDoDia.Text = _data.ToString("dddd, d 'de' MMMM 'de' yyyy", Aparencia.PtBr);
         Aviso.Text = _data.DayOfWeek == DayOfWeek.Sunday
             ? "Domingo — o dia não fica em aberto, mas aceita registro (por exemplo, de quem trabalhou)."
             : "Marque cada Funcionário. Quem ficar sem marcação vira Dia em aberto.";
@@ -78,7 +63,7 @@ public partial class MainWindow : Window
             {
                 var item = new ListBoxItem
                 {
-                    Content = $"{d.Data.ToString("ddd dd/MM/yyyy", PtBr)} — {d.Funcionario.Nome}",
+                    Content = $"{d.Data.ToString("ddd dd/MM/yyyy", Aparencia.PtBr)} — {d.Funcionario.Nome}",
                     Tag = d.Data,
                     FontWeight = d.Data == _data ? FontWeights.SemiBold : FontWeights.Normal,
                 };
@@ -95,7 +80,7 @@ public partial class MainWindow : Window
     private void MontarMiniCalendario(HashSet<DateOnly> comPendencia)
     {
         var primeiro = new DateOnly(_data.Year, _data.Month, 1);
-        TituloDoMes.Text = primeiro.ToString("MMMM 'de' yyyy", PtBr);
+        TituloDoMes.Text = primeiro.ToString("MMMM 'de' yyyy", Aparencia.PtBr);
         MiniCalendario.Children.Clear();
 
         foreach (var letra in new[] { "D", "S", "T", "Q", "Q", "S", "S" })
@@ -111,11 +96,11 @@ public partial class MainWindow : Window
             var destino = data;
             var botao = new Button
             {
-                Content = data.Day.ToString(PtBr),
+                Content = data.Day.ToString(Aparencia.PtBr),
                 FontSize = 12,
                 Margin = new Thickness(1),
                 Padding = new Thickness(0, 2, 0, 2),
-                Background = comPendencia.Contains(data) ? CorDePendencia : Brushes.White,
+                Background = comPendencia.Contains(data) ? Aparencia.Pendencia : Brushes.White,
                 BorderBrush = data == _data ? Brushes.Black : Brushes.Gainsboro,
                 BorderThickness = new Thickness(data == _data ? 2 : 1),
                 FontWeight = data == _ata.Relogio.Hoje ? FontWeights.Bold : FontWeights.Normal,
@@ -141,7 +126,7 @@ public partial class MainWindow : Window
             Child = grade,
             Margin = new Thickness(0, 0, 0, 4),
             Padding = new Thickness(6, 3, 6, 3),
-            Background = emAberto ? CorDePendencia : Brushes.Transparent,
+            Background = emAberto ? Aparencia.Pendencia : Brushes.Transparent,
             ToolTip = emAberto ? "Dia em aberto: falta marcar" : null,
         };
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
@@ -157,7 +142,7 @@ public partial class MainWindow : Window
         Colocar(grade, nome, 0);
 
         var botoes = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (tipo, rotulo, cor) in Tipos)
+        foreach (var (tipo, rotulo, cor) in Aparencia.Tipos)
         {
             var escolhido = registro?.Tipo == tipo;
             var botao = new Button
@@ -165,7 +150,7 @@ public partial class MainWindow : Window
                 Content = rotulo,
                 Padding = new Thickness(8, 3, 8, 3),
                 Margin = new Thickness(0, 0, 4, 0),
-                Background = escolhido ? new SolidColorBrush(cor) : Brushes.WhiteSmoke,
+                Background = escolhido ? cor : Brushes.WhiteSmoke,
                 FontWeight = escolhido ? FontWeights.SemiBold : FontWeights.Normal,
                 BorderBrush = escolhido ? Brushes.DimGray : Brushes.Gainsboro,
             };
@@ -260,6 +245,12 @@ public partial class MainWindow : Window
     private void Funcionarios_Click(object sender, RoutedEventArgs e)
     {
         new FuncionariosWindow(_ata) { Owner = this }.ShowDialog();
+        Recarregar();
+    }
+
+    private void GradeDoMes_Click(object sender, RoutedEventArgs e)
+    {
+        new GradeDoMesWindow(_ata, _data.Year, _data.Month) { Owner = this }.ShowDialog();
         Recarregar();
     }
 
