@@ -1,0 +1,16 @@
+<Window x:Class="Frequencia.App.EscolherBackupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Restaurar de um backup" Width="440" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="16">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Text="Escolha o backup a restaurar, pela data e hora em que foi feito:"/>
+        <ListBox x:Name="ListaDeBackups" Height="260" Margin="0,0,0,8" MouseDoubleClick="ListaDeBackups_MouseDoubleClick"/>
+        <TextBlock x:Name="Situacao" Foreground="DimGray" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <TextBlock x:Name="Erro" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancelar" Padding="14,4" Margin="0,0,8,0" IsCancel="True"/>
+            <Button x:Name="BotaoRestaurar" Content="Restaurar" Padding="14,4" IsDefault="True" IsEnabled="False" Click="Restaurar_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

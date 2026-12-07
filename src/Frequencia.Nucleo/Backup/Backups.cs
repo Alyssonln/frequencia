@@ -86,6 +86,17 @@ public sealed class Backups
         }
     }
 
+    /// <summary>
+    /// Num banco recém-restaurado: o backup de onde ele veio passa a ser o último bem-sucedido, sem pendência
+    /// (a cópia guardada trazia o estado do backup de quando foi feita).
+    /// </summary>
+    internal void RegistrarRestauracao(DateTime feitoEm)
+    {
+        GravarConfiguracao(ChaveDoUltimoSucesso, feitoEm.ToString(FormatoDaData, CultureInfo.InvariantCulture));
+        GravarConfiguracao(ChaveDaPendencia, null);
+        GravarConfiguracao(ChaveDoMotivo, null);
+    }
+
     /// <summary>Na abertura: se o último backup falhou, faz um agora. Devolve se tentou.</summary>
     public async Task<bool> FazerSePendenteAsync(IArmazenamentoDeBackup armazenamento, CancellationToken cancelamento = default)
     {
@@ -149,7 +160,7 @@ public sealed class Backups
     }
 
     /// <summary>A data e a hora de um backup pelo nome do arquivo; nulo se o nome não for de um backup.</summary>
-    private static DateTime? DataDoNome(string nome) =>
+    internal static DateTime? DataDoNome(string nome) =>
         nome.StartsWith(Prefixo, StringComparison.Ordinal) && nome.EndsWith(Extensao, StringComparison.Ordinal)
         && DateTime.TryParseExact(nome[Prefixo.Length..^Extensao.Length], FormatoDoNome, CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var data)

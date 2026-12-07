@@ -46,6 +46,12 @@ _Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empr
 
 **Aviso de backup**: o aviso em destaque quando passam mais de 3 dias sem backup bem-sucedido, com o motivo provável (sem internet, projeto do Supabase pausado ou fora do ar, ou sessão do Usuário de backup expirada). Some no próximo backup bem-sucedido.
 
+**Restauração**: trocar os dados do programa pelos de um Backup escolhido na lista, por data e hora. Na Primeira abertura ou em Configurações; nesse caso o programa reinicia no fim.
+
+**Cópia local**: cópia do banco atual guardada na pasta de dados do programa (copias-locais) antes de cada Restauração, para voltar atrás se o Backup escolhido for o errado.
+
+**Primeira abertura**: abrir o programa num computador sem dados. O Empregador escolhe "Começar do zero" ou "Restaurar de um backup".
+
 **Usuário de backup**: a conta dedicada no Supabase (e-mail e senha) com que o programa envia os backups. Não é um usuário do programa: o Empregador continua sendo o único. A senha é digitada uma vez, em "Configurar backup", e não fica guardada.
 
 **Funcionário ativo** (numa data): Funcionário cuja Admissão é igual ou anterior à data e cujo Desligamento, se houver, é igual ou posterior a ela.

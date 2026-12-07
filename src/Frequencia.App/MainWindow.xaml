@@ -7,7 +7,7 @@
         <Border DockPanel.Dock="Bottom" Background="#F0F0F0" BorderBrush="Gainsboro" BorderThickness="0,1,0,0" Padding="12,4">
             <DockPanel LastChildFill="False">
                 <TextBlock x:Name="Rodape" DockPanel.Dock="Left" VerticalAlignment="Center"/>
-                <Button DockPanel.Dock="Right" Content="Configurar backup…" Padding="8,2" Margin="6,0,0,0" Click="ConfigurarBackup_Click"/>
+                <Button DockPanel.Dock="Right" Content="Configurações…" Padding="8,2" Margin="6,0,0,0" Click="Configuracoes_Click"/>
                 <Button x:Name="BotaoBackup" DockPanel.Dock="Right" Content="Fazer backup agora" Padding="8,2" Margin="6,0,0,0" Click="FazerBackup_Click"/>
                 <TextBlock x:Name="UltimoBackup" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0"/>
             </DockPanel>

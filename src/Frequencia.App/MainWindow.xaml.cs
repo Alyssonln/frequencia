@@ -267,7 +267,7 @@ public partial class MainWindow : Window
         }
         _observacaoEmEdicao?.Invoke(); // antes da cópia do banco, para a Observação em edição entrar no backup
         base.OnClosing(e);
-        if (e.Cancel || _podeFechar || !_backup.Configurado) return;
+        if (e.Cancel || _podeFechar || !_backup.Acesso.Configurado) return;
 
         // Fecha depois do backup. async void: tudo dentro do try, e Close() no finally, para nunca impedir de fechar.
         e.Cancel = true;
@@ -302,7 +302,7 @@ public partial class MainWindow : Window
     /// <summary>Na abertura, em segundo plano: tenta de novo o backup que falhou ou foi interrompido.</summary>
     private async Task TentarBackupPendenteAsync()
     {
-        if (!_backup.Configurado || !_ata.Backups.Pendente) return;
+        if (!_backup.Acesso.Configurado || !_ata.Backups.Pendente) return;
         try
         {
             BotaoBackup.IsEnabled = false;
@@ -402,17 +402,29 @@ public partial class MainWindow : Window
     /// <summary>O supabase.json lido; se faltar ou estiver errado, mostra o motivo em Erro e devolve nulo.</summary>
     private ConfiguracaoDoSupabase? ConfiguracaoOuMostrarProblema()
     {
-        if (_backup.Configuracao is null) Erro.Text = _backup.ProblemaNaConfiguracao;
-        return _backup.Configuracao;
+        if (_backup.Acesso.Configuracao is null) Erro.Text = _backup.Acesso.ProblemaNaConfiguracao;
+        return _backup.Acesso.Configuracao;
     }
 
-    private void ConfigurarBackup_Click(object sender, RoutedEventArgs e)
+    /// <summary>Configurações: configurar e restaurar o backup. Restaurar troca o banco e reinicia o programa.</summary>
+    private void Configuracoes_Click(object sender, RoutedEventArgs e)
     {
         Erro.Text = "";
         Resultado.Text = "";
-        if (ConfiguracaoOuMostrarProblema() is not { } configuracao) return;
-        if (new ConfigurarBackupWindow(configuracao, _backup.Sessao) { Owner = this }.ShowDialog() == true)
-            Resultado.Text = "Backup configurado. Use \"Fazer backup agora\" para enviar o primeiro.";
+        var configuracoes = new ConfiguracoesWindow(_backup.Acesso, App.CaminhoDoBanco) { Owner = this };
+        configuracoes.ShowDialog();
+        if (configuracoes.BackupEscolhido is { } backup)
+            ((App)Application.Current).RestaurarEReiniciar(backup);
+        else
+            MostrarSituacaoDoBackup();
+    }
+
+    /// <summary>Fecha sem o backup ao fechar: a restauração vai trocar o banco (a cópia local guarda os dados atuais).</summary>
+    public void FecharSemBackup()
+    {
+        _observacaoEmEdicao?.Invoke();
+        _podeFechar = true;
+        Close();
     }
 
     /// <summary>Gera a cópia do banco e envia ao Supabase; o rodapé passa a mostrar a data e a hora.</summary>

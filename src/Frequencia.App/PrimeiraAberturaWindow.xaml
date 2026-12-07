@@ -1,0 +1,14 @@
+<Window x:Class="Frequencia.App.PrimeiraAberturaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ata de frequência" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="20" Width="420">
+        <TextBlock Text="Bem-vindo à Ata de frequência" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <TextBlock TextWrapping="Wrap" Foreground="DimGray" Margin="0,0,0,16"
+                   Text="Este computador ainda não tem dados. Comece uma Ata nova ou recupere os dados de um backup (por exemplo, se o computador antigo deu problema)."/>
+        <Button Content="Começar do zero" Padding="10,6" Margin="0,0,0,8" Click="ComecarDoZero_Click"/>
+        <Button Content="Restaurar de um backup…" Padding="10,6" Click="Restaurar_Click"/>
+        <TextBlock x:Name="Erro" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,12,0,0"/>
+    </StackPanel>
+</Window>
