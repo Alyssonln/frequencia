@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Frequencia.App.Backup;
 using Frequencia.Nucleo;
 
 namespace Frequencia.App;
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
         _ata = ata;
         InitializeComponent();
         IrPara(_ata.Relogio.Hoje);
+        MostrarUltimoBackup();
     }
 
     private void IrPara(DateOnly data)
@@ -277,5 +279,64 @@ public partial class MainWindow : Window
         if (dialogo.ShowDialog() != true) return;
         IrPara(_data);
         Resultado.Text = dialogo.Mensagem;
+    }
+
+    private void MostrarUltimoBackup() =>
+        UltimoBackup.Text = _ata.Backups.UltimoSucesso is { } quando
+            ? $"Último backup: {quando.ToString("dd/MM/yyyy HH:mm", Aparencia.PtBr)}"
+            : "Último backup: nenhum ainda";
+
+    /// <summary>
+    /// Lê o supabase.json ao lado do programa. Se faltar ou estiver errado, mostra o motivo em Erro e devolve nulo.
+    /// </summary>
+    private ConfiguracaoDoSupabase? CarregarConfiguracaoDoBackup()
+    {
+        try
+        {
+            if (ConfiguracaoDoSupabase.Carregar(ConfiguracaoDoSupabase.CaminhoPadrao) is { } configuracao)
+                return configuracao;
+            Erro.Text = $"Backup indisponível: falta o arquivo {ConfiguracaoDoSupabase.CaminhoPadrao} (ver docs/configurar-supabase.md).";
+        }
+        catch (Exception ex)
+        {
+            Erro.Text = $"Backup indisponível: {ex.Message}";
+        }
+        return null;
+    }
+
+    private void ConfigurarBackup_Click(object sender, RoutedEventArgs e)
+    {
+        Erro.Text = "";
+        Resultado.Text = "";
+        if (CarregarConfiguracaoDoBackup() is not { } configuracao) return;
+        if (new ConfigurarBackupWindow(configuracao, SessaoProtegida.Padrao) { Owner = this }.ShowDialog() == true)
+            Resultado.Text = "Backup configurado. Use \"Fazer backup agora\" para enviar o primeiro.";
+    }
+
+    /// <summary>Gera a cópia do banco e envia ao Supabase; o rodapé passa a mostrar a data e a hora.</summary>
+    private async void FazerBackup_Click(object sender, RoutedEventArgs e)
+    {
+        // async void: tudo dentro do try, senão uma falha derrubaria o programa.
+        try
+        {
+            Erro.Text = "";
+            Resultado.Text = "";
+            if (CarregarConfiguracaoDoBackup() is not { } configuracao) return;
+            BotaoBackup.IsEnabled = false;
+            UltimoBackup.Text = "Fazendo backup…";
+            var armazenamento = await ArmazenamentoSupabase.ConectarAsync(configuracao, SessaoProtegida.Padrao);
+            await _ata.Backups.FazerAsync(armazenamento);
+            Resultado.Text = "Backup enviado.";
+        }
+        catch (Exception ex)
+        {
+            // Sem internet, projeto pausado, sessão expirada: o Empregador precisa ver o motivo.
+            Erro.Text = $"O backup não foi feito: {ex.Message}";
+        }
+        finally
+        {
+            BotaoBackup.IsEnabled = true;
+            MostrarUltimoBackup();
+        }
     }
 }

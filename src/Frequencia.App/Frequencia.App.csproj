@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Supabase" Version="8.16.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -15,5 +17,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Preenchido localmente a partir do supabase.exemplo.json (fora do git); vai junto do .exe. -->
+    <None Include="supabase.json" Condition="Exists('supabase.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

@@ -17,6 +17,20 @@ namespace Frequencia.Nucleo.Persistencia.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.ConfiguracaoEntidade", b =>
+                {
+                    b.Property<string>("Chave")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Chave");
+
+                    b.ToTable("Configuracoes", (string)null);
+                });
+
             modelBuilder.Entity("Frequencia.Nucleo.Persistencia.FuncionarioEntidade", b =>
                 {
                     b.Property<int>("Id")

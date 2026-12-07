@@ -38,4 +38,8 @@ _Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empr
 
 **Ficha do funcionário**: a folha de um mês para um único Funcionário: seus Registros de dia, o resumo e as linhas de assinatura do Empregador e do Funcionário. Pode ser exportada sozinha ou junto com as dos demais Funcionários ativos no mês, num único PDF com uma folha por Funcionário.
 
+**Backup**: cópia da Ata de frequência enviada ao Supabase Storage, com a data e a hora no nome, para recuperar os dados se o PC der problema. "Último backup" é a data e hora do último envio bem-sucedido.
+
+**Usuário de backup**: a conta dedicada no Supabase (e-mail e senha) com que o programa envia os backups. Não é um usuário do programa: o Empregador continua sendo o único. A senha é digitada uma vez, em "Configurar backup", e não fica guardada.
+
 **Funcionário ativo** (numa data): Funcionário cuja Admissão é igual ou anterior à data e cujo Desligamento, se houver, é igual ou posterior a ela.

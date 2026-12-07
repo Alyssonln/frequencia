@@ -7,6 +7,7 @@ internal sealed class FrequenciaDbContext(DbContextOptions<FrequenciaDbContext> 
 {
     public DbSet<FuncionarioEntidade> Funcionarios => Set<FuncionarioEntidade>();
     public DbSet<RegistroDeDiaEntidade> RegistrosDeDia => Set<RegistroDeDiaEntidade>();
+    public DbSet<ConfiguracaoEntidade> Configuracoes => Set<ConfiguracaoEntidade>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -22,6 +23,12 @@ internal sealed class FrequenciaDbContext(DbContextOptions<FrequenciaDbContext> 
             r.Property(x => x.Tipo).HasConversion<string>();
             r.HasIndex(x => new { x.FuncionarioId, x.Data }).IsUnique();
             r.HasOne<FuncionarioEntidade>().WithMany().HasForeignKey(x => x.FuncionarioId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ConfiguracaoEntidade>(c =>
+        {
+            c.ToTable("Configuracoes");
+            c.HasKey(x => x.Chave);
         });
     }
 
