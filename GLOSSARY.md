@@ -40,6 +40,12 @@ _Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empr
 
 **Backup**: cópia da Ata de frequência enviada ao Supabase Storage, com a data e a hora no nome, para recuperar os dados se o PC der problema. "Último backup" é a data e hora do último envio bem-sucedido.
 
+**Backup pendente**: backup que falhou ou foi interrompido e ainda não foi refeito com sucesso. O programa tenta de novo na próxima abertura.
+
+**Retenção**: a regra que decide quais backups ficam guardados: os 30 mais recentes e, para cada um dos últimos 12 meses (o atual e os 11 anteriores), o mais recente daquele mês. Os demais são apagados depois de cada backup bem-sucedido.
+
+**Aviso de backup**: o aviso em destaque quando passam mais de 3 dias sem backup bem-sucedido, com o motivo provável (sem internet, projeto do Supabase pausado ou fora do ar, ou sessão do Usuário de backup expirada). Some no próximo backup bem-sucedido.
+
 **Usuário de backup**: a conta dedicada no Supabase (e-mail e senha) com que o programa envia os backups. Não é um usuário do programa: o Empregador continua sendo o único. A senha é digitada uma vez, em "Configurar backup", e não fica guardada.
 
 **Funcionário ativo** (numa data): Funcionário cuja Admissão é igual ou anterior à data e cujo Desligamento, se houver, é igual ou posterior a ela.

@@ -32,6 +32,11 @@
             </DockPanel>
         </Border>
 
+        <Border x:Name="AvisoDeBackup" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFF3CD"
+                BorderBrush="#E0A800" BorderThickness="0,0,0,2" Padding="12,8">
+            <TextBlock x:Name="TextoDoAvisoDeBackup" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#664D03"/>
+        </Border>
+
         <DockPanel Margin="12">
             <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,4">
                 <Button DockPanel.Dock="Left" Content="◀ Dia anterior" Padding="10,4" Click="DiaAnterior_Click"/>

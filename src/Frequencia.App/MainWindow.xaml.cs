@@ -15,17 +15,28 @@ public partial class MainWindow : Window
 {
 
     private readonly Ata _ata;
+    private readonly BackupDoPrograma _backup;
     private DateOnly _data;
 
     /// <summary>Grava a Observação que está com o foco. Fechar a janela não dispara LostFocus.</summary>
     private Action? _observacaoEmEdicao;
 
-    public MainWindow(Ata ata)
+    /// <summary>Reavalia o aviso de backup de tempos em tempos: o programa pode ficar aberto por dias.</summary>
+    private readonly System.Windows.Threading.DispatcherTimer _relogioDoAviso = new() { Interval = TimeSpan.FromMinutes(30) };
+
+    public MainWindow(Ata ata, BackupDoPrograma backup)
     {
         _ata = ata;
+        _backup = backup;
         InitializeComponent();
         IrPara(_ata.Relogio.Hoje);
-        MostrarUltimoBackup();
+        MostrarSituacaoDoBackup();
+        _relogioDoAviso.Tick += (_, _) =>
+        {
+            if (BotaoBackup.IsEnabled) MostrarSituacaoDoBackup(); // não atropela o "Fazendo backup…"
+        };
+        _relogioDoAviso.Start();
+        Loaded += async (_, _) => await TentarBackupPendenteAsync();
     }
 
     private void IrPara(DateOnly data)
@@ -232,10 +243,84 @@ public partial class MainWindow : Window
         if (recarregar) Recarregar();
     }
 
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    /// <summary>Tempo máximo do backup ao fechar: passado ele, o programa fecha e o backup fica para a próxima abertura.</summary>
+    private static readonly TimeSpan TempoDoBackupAoFechar = TimeSpan.FromSeconds(30);
+
+    /// <summary>Tempo máximo da nova tentativa na abertura, para o botão não ficar preso se a rede travar.</summary>
+    private static readonly TimeSpan TempoDaNovaTentativa = TimeSpan.FromMinutes(2);
+
+    /// <summary>O backup ao fechar está rodando: outros pedidos de fechar esperam por ele.</summary>
+    private bool _fazendoBackupAoFechar;
+
+    /// <summary>O backup ao fechar já rodou (ou não havia o que fazer): o próximo Close fecha de verdade.</summary>
+    private bool _podeFechar;
+
+    /// <summary>A janela fechou: o que ainda estiver em segundo plano não mexe mais na tela nem na Ata.</summary>
+    private bool _fechada;
+
+    protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        _observacaoEmEdicao?.Invoke();
+        if (_fazendoBackupAoFechar)
+        {
+            e.Cancel = true; // um segundo clique no X espera o backup terminar (ou o tempo máximo)
+            return;
+        }
+        _observacaoEmEdicao?.Invoke(); // antes da cópia do banco, para a Observação em edição entrar no backup
         base.OnClosing(e);
+        if (e.Cancel || _podeFechar || !_backup.Configurado) return;
+
+        // Fecha depois do backup. async void: tudo dentro do try, e Close() no finally, para nunca impedir de fechar.
+        e.Cancel = true;
+        _fazendoBackupAoFechar = true;
+        try
+        {
+            IsEnabled = false;
+            Title = "Ata de frequência — fazendo backup antes de fechar…";
+            UltimoBackup.Text = "Fazendo backup antes de fechar…";
+            await _backup.FazerAsync(TempoDoBackupAoFechar);
+        }
+        catch
+        {
+            // O núcleo deixou o backup pendente: ele é tentado de novo na próxima abertura.
+        }
+        finally
+        {
+            _fazendoBackupAoFechar = false;
+            _podeFechar = true;
+            // Pelo Dispatcher: nunca chamar Close de dentro do próprio OnClosing.
+            _ = Dispatcher.BeginInvoke(Close);
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _fechada = true;
+        _relogioDoAviso.Stop();
+        base.OnClosed(e);
+    }
+
+    /// <summary>Na abertura, em segundo plano: tenta de novo o backup que falhou ou foi interrompido.</summary>
+    private async Task TentarBackupPendenteAsync()
+    {
+        if (!_backup.Configurado || !_ata.Backups.Pendente) return;
+        try
+        {
+            BotaoBackup.IsEnabled = false;
+            UltimoBackup.Text = "Tentando de novo o backup pendente…";
+            await _backup.FazerSePendenteAsync(TempoDaNovaTentativa);
+        }
+        catch
+        {
+            // Sem internet ou projeto pausado: continua pendente, e o aviso de 3 dias cuida do resto.
+        }
+        finally
+        {
+            if (!_fechada)
+            {
+                BotaoBackup.IsEnabled = true;
+                MostrarSituacaoDoBackup();
+            }
+        }
     }
 
     private void DiaAnterior_Click(object sender, RoutedEventArgs e) => IrPara(_data.AddDays(-1));
@@ -281,35 +366,52 @@ public partial class MainWindow : Window
         Resultado.Text = dialogo.Mensagem;
     }
 
-    private void MostrarUltimoBackup() =>
+    /// <summary>O rodapé com o último backup e, passados 3 dias sem backup, o aviso em destaque com o motivo provável.</summary>
+    private void MostrarSituacaoDoBackup()
+    {
         UltimoBackup.Text = _ata.Backups.UltimoSucesso is { } quando
             ? $"Último backup: {quando.ToString("dd/MM/yyyy HH:mm", Aparencia.PtBr)}"
             : "Último backup: nenhum ainda";
 
-    /// <summary>
-    /// Lê o supabase.json ao lado do programa. Se faltar ou estiver errado, mostra o motivo em Erro e devolve nulo.
-    /// </summary>
-    private ConfiguracaoDoSupabase? CarregarConfiguracaoDoBackup()
+        var aviso = _ata.Backups.Aviso;
+        AvisoDeBackup.Visibility = aviso is null ? Visibility.Collapsed : Visibility.Visible;
+        if (aviso is not null)
+            TextoDoAvisoDeBackup.Text = TextoDoAviso(aviso);
+    }
+
+    private static string TextoDoAviso(AvisoDeBackup aviso)
     {
-        try
+        var dias = Backups.DiasSemBackupParaAvisar;
+        var atraso = aviso.UltimoSucesso is { } ultimo
+            ? $"Há mais de {dias} dias sem backup (o último foi em {ultimo.ToString("dd/MM/yyyy 'às' HH:mm", Aparencia.PtBr)})."
+            : $"Nenhum backup deu certo ainda, e as tentativas falham há mais de {dias} dias.";
+        return aviso.MotivoProvavel switch
         {
-            if (ConfiguracaoDoSupabase.Carregar(ConfiguracaoDoSupabase.CaminhoPadrao) is { } configuracao)
-                return configuracao;
-            Erro.Text = $"Backup indisponível: falta o arquivo {ConfiguracaoDoSupabase.CaminhoPadrao} (ver docs/configurar-supabase.md).";
-        }
-        catch (Exception ex)
-        {
-            Erro.Text = $"Backup indisponível: {ex.Message}";
-        }
-        return null;
+            MotivoDaFalhaDoBackup.SemConexao =>
+                $"{atraso} Motivo provável: sem internet. Confira a conexão do computador e clique em \"Fazer backup agora\".",
+            MotivoDaFalhaDoBackup.ArmazenamentoIndisponivel =>
+                $"{atraso} Motivo provável: o projeto do Supabase está pausado (o plano gratuito pausa depois de uma semana sem uso) " +
+                "ou fora do ar. Entre em supabase.com/dashboard, abra o projeto, clique em \"Restore project\" e espere ficar " +
+                "pronto; depois clique em \"Fazer backup agora\".",
+            MotivoDaFalhaDoBackup.AcessoNegado =>
+                $"{atraso} Motivo provável: a sessão do usuário de backup expirou. Clique em \"Configurar backup…\" e entre de novo.",
+            _ => $"{atraso} Clique em \"Fazer backup agora\" para ver o motivo.",
+        };
+    }
+
+    /// <summary>O supabase.json lido; se faltar ou estiver errado, mostra o motivo em Erro e devolve nulo.</summary>
+    private ConfiguracaoDoSupabase? ConfiguracaoOuMostrarProblema()
+    {
+        if (_backup.Configuracao is null) Erro.Text = _backup.ProblemaNaConfiguracao;
+        return _backup.Configuracao;
     }
 
     private void ConfigurarBackup_Click(object sender, RoutedEventArgs e)
     {
         Erro.Text = "";
         Resultado.Text = "";
-        if (CarregarConfiguracaoDoBackup() is not { } configuracao) return;
-        if (new ConfigurarBackupWindow(configuracao, SessaoProtegida.Padrao) { Owner = this }.ShowDialog() == true)
+        if (ConfiguracaoOuMostrarProblema() is not { } configuracao) return;
+        if (new ConfigurarBackupWindow(configuracao, _backup.Sessao) { Owner = this }.ShowDialog() == true)
             Resultado.Text = "Backup configurado. Use \"Fazer backup agora\" para enviar o primeiro.";
     }
 
@@ -321,11 +423,10 @@ public partial class MainWindow : Window
         {
             Erro.Text = "";
             Resultado.Text = "";
-            if (CarregarConfiguracaoDoBackup() is not { } configuracao) return;
+            if (ConfiguracaoOuMostrarProblema() is null) return;
             BotaoBackup.IsEnabled = false;
             UltimoBackup.Text = "Fazendo backup…";
-            var armazenamento = await ArmazenamentoSupabase.ConectarAsync(configuracao, SessaoProtegida.Padrao);
-            await _ata.Backups.FazerAsync(armazenamento);
+            await _backup.FazerAsync();
             Resultado.Text = "Backup enviado.";
         }
         catch (Exception ex)
@@ -336,7 +437,7 @@ public partial class MainWindow : Window
         finally
         {
             BotaoBackup.IsEnabled = true;
-            MostrarUltimoBackup();
+            MostrarSituacaoDoBackup();
         }
     }
 }
