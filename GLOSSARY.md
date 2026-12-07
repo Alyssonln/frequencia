@@ -2,7 +2,7 @@
 
 **Empregador**: a pessoa que mantém o registro de frequência da empresa. É o único usuário do programa.
 
-**Funcionário**: pessoa que trabalha para o Empregador e cujos dias são registrados.
+**Funcionário**: pessoa que trabalha para o Empregador e cujos dias são registrados. Tem nome, cargo (opcional), data de admissão e, quando sai, data de desligamento.
 
 **Registro de dia**: a anotação, feita pelo Empregador, do que aconteceu com um Funcionário em uma data específica.
 
@@ -10,6 +10,26 @@
 
 **Folga**: Registro de dia indicando que o Funcionário não trabalhou naquela data por concessão do Empregador.
 
-**Dia em aberto**: data de um Funcionário que ainda não tem Registro de dia. É uma pendência que o Empregador precisa resolver.
+**Dia em aberto**: data de segunda a sábado em que um Funcionário ainda não tem Registro de dia. É uma pendência que o Empregador precisa resolver. Domingo nunca fica em aberto, mas pode receber um Registro de dia (por exemplo, um Dia extra).
 
 **Ata de frequência**: o conjunto dos Registros de dia. É um controle interno do Empregador, não um registro de ponto com valor legal.
+
+**Observação**: texto livre opcional num Registro de dia. É onde o Empregador anota, por exemplo, um atraso e o horário em que o Funcionário chegou. O programa não calcula nada a partir dela.
+_Evitar_: "horas trabalhadas", "ponto" — o programa registra o dia, não a jornada em horas.
+
+**Tipo de dia**: a classificação de um Registro de dia. Os tipos são: Dia trabalhado, Folga, Falta, Atestado, Férias e Feriado.
+
+**Falta**: o Funcionário não trabalhou naquela data e não tinha autorização do Empregador.
+
+**Atestado**: o Funcionário não trabalhou naquela data por motivo de saúde.
+
+**Férias**: o Funcionário estava de férias naquela data.
+
+**Feriado**: a data foi feriado e o Funcionário não trabalhou por isso.
+_Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empregador.
+
+**Dia extra**: um Dia trabalhado que o Empregador marcou como "a mais", fora do que o Funcionário normalmente trabalharia. Não é um Tipo de dia próprio; é uma marcação sobre o Dia trabalhado.
+
+**Admissão**: data a partir da qual um Funcionário passa a ter Dias em aberto.
+
+**Desligamento**: data a partir da qual um Funcionário deixa de ter Dias em aberto. Seus Registros de dia continuam guardados.
