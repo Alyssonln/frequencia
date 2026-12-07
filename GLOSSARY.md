@@ -33,3 +33,7 @@ _Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empr
 **Admissão**: data a partir da qual um Funcionário passa a ter Dias em aberto.
 
 **Desligamento**: data a partir da qual um Funcionário deixa de ter Dias em aberto. Seus Registros de dia continuam guardados.
+
+**Relatório mensal**: o PDF da Ata de frequência de um mês para todos os Funcionários: a grade do mês, o resumo por Funcionário e as Observações.
+
+**Ficha do funcionário**: o PDF de um mês para um único Funcionário: seus Registros de dia, o resumo e as linhas de assinatura do Empregador e do Funcionário.
