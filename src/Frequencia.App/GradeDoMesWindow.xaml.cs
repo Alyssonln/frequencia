@@ -239,4 +239,50 @@ public partial class GradeDoMesWindow : Window
     }
 
     private void Voltar_Click(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// Exporta o Relatório mensal do mês exibido: avisa se há Dias em aberto, pergunta onde salvar
+    /// e imprime o HTML do núcleo em PDF.
+    /// </summary>
+    private async void Exportar_Click(object sender, RoutedEventArgs e)
+    {
+        // async void: tudo dentro do try, senão uma falha derrubaria o programa.
+        try
+        {
+            var documento = _ata.Relatorios.Mensal(_mes.Year, _mes.Month);
+            if (documento.DiasEmAberto > 0)
+            {
+                var resposta = MessageBox.Show(this,
+                    $"Este mês tem {documento.DiasEmAberto} Dias em aberto. Exportar mesmo assim?",
+                    "Exportar Relatório mensal", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (resposta != MessageBoxResult.Yes) return;
+            }
+
+            var salvarComo = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Salvar Relatório mensal",
+                FileName = documento.NomeSugerido,
+                DefaultExt = ".pdf",
+                Filter = "PDF (*.pdf)|*.pdf",
+            };
+            if (salvarComo.ShowDialog(this) != true) return;
+
+            BotaoExportar.IsEnabled = false;
+            Resultado.Foreground = Brushes.DimGray;
+            Resultado.Text = "Gerando o PDF…";
+            await ImpressoraDePdf.ImprimirAsync(documento.Html, documento.Paisagem, salvarComo.FileName);
+            Resultado.Foreground = Brushes.DarkGreen;
+            Resultado.Text = $"Relatório mensal salvo em {salvarComo.FileName}";
+        }
+        catch (Exception ex)
+        {
+            // Inclui a falta do runtime do WebView2 e arquivo aberto em outro programa: o Empregador precisa ver o motivo.
+            Resultado.Foreground = Brushes.Firebrick;
+            Resultado.Text = $"Não foi possível gerar o PDF: {ex.Message}";
+        }
+        finally
+        {
+            BotaoExportar.IsEnabled = true;
+        }
+    }
 }

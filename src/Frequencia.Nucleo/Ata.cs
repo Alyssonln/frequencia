@@ -19,6 +19,7 @@ public sealed class Ata : IDisposable
         Registros = new RegistrosDeDia(db, Funcionarios, relogio);
         Lotes = new Lotes(db, Registros, Funcionarios);
         Grade = new Grade(db, Funcionarios, relogio);
+        Relatorios = new Relatorios(Grade, relogio);
     }
 
     public IRelogio Relogio { get; }
@@ -30,6 +31,8 @@ public sealed class Ata : IDisposable
     public Lotes Lotes { get; }
 
     public Grade Grade { get; }
+
+    public Relatorios Relatorios { get; }
 
     /// <summary>Abre (criando e migrando, se preciso) a Ata no arquivo indicado.</summary>
     public static Ata Abrir(string caminhoDoBanco, IRelogio relogio)
