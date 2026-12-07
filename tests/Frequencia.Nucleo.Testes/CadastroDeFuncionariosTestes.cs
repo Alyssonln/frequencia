@@ -92,6 +92,38 @@ public sealed class CadastroDeFuncionariosTestes : IDisposable
     }
 
     [Fact]
+    public void Alterar_as_datas_e_impedido_quando_ha_registros_fora_do_novo_periodo()
+    {
+        using var ata = _banco.Abrir();
+        var elisa = ata.Funcionarios.Cadastrar(new DadosDoFuncionario("Elisa Rocha", null, new DateOnly(2026, 12, 1)));
+        foreach (var dia in new[] { 1, 2, 3, 9, 10 })
+            ata.Registros.Definir(elisa.Id, new DateOnly(2026, 12, dia), new DadosDoRegistro(TipoDeDia.Trabalhado));
+
+        var erro = Assert.Throws<RegistrosForaDoPeriodoException>(() =>
+            ata.Funcionarios.Editar(elisa.Id, new DadosDoFuncionario("Elisa Rocha", null, new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 8))));
+
+        Assert.Equal([new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 9), new DateOnly(2026, 12, 10)], erro.Datas);
+        Assert.Contains("01/12/2026", erro.Message);
+        Assert.Contains("10/12/2026", erro.Message);
+        Assert.Equal(new DateOnly(2026, 12, 1), ata.Funcionarios.Obter(elisa.Id).Admissao);
+        Assert.Null(ata.Funcionarios.Obter(elisa.Id).Desligamento);
+    }
+
+    [Fact]
+    public void Alterar_as_datas_e_permitido_quando_os_registros_continuam_dentro_do_periodo()
+    {
+        using var ata = _banco.Abrir();
+        var elisa = ata.Funcionarios.Cadastrar(new DadosDoFuncionario("Elisa Rocha", null, new DateOnly(2026, 12, 1)));
+        ata.Registros.Definir(elisa.Id, new DateOnly(2026, 12, 3), new DadosDoRegistro(TipoDeDia.Trabalhado));
+        ata.Registros.Definir(elisa.Id, new DateOnly(2026, 12, 8), new DadosDoRegistro(TipoDeDia.Trabalhado));
+
+        var editada = ata.Funcionarios.Editar(elisa.Id, new DadosDoFuncionario("Elisa Rocha", null, new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 8)));
+
+        Assert.Equal(new DateOnly(2026, 12, 3), editada.Admissao);
+        Assert.Equal(new DateOnly(2026, 12, 8), editada.Desligamento);
+    }
+
+    [Fact]
     public void Nome_e_cargo_sao_gravados_sem_espacos_nas_pontas_e_cargo_vazio_vira_sem_cargo()
     {
         using var ata = _banco.Abrir();

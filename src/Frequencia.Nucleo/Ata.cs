@@ -16,11 +16,14 @@ public sealed class Ata : IDisposable
         _db = db;
         Relogio = relogio;
         Funcionarios = new CadastroDeFuncionarios(db, relogio);
+        Registros = new RegistrosDeDia(db, Funcionarios);
     }
 
     public IRelogio Relogio { get; }
 
     public CadastroDeFuncionarios Funcionarios { get; }
+
+    public RegistrosDeDia Registros { get; }
 
     /// <summary>Abre (criando e migrando, se preciso) a Ata no arquivo indicado.</summary>
     public static Ata Abrir(string caminhoDoBanco, IRelogio relogio)

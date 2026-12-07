@@ -40,6 +40,45 @@ namespace Frequencia.Nucleo.Persistencia.Migrations
 
                     b.ToTable("Funcionarios", (string)null);
                 });
+
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.RegistroDeDiaEntidade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Extra")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FuncionarioId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Observacao")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FuncionarioId", "Data")
+                        .IsUnique();
+
+                    b.ToTable("RegistrosDeDia", (string)null);
+                });
+
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.RegistroDeDiaEntidade", b =>
+                {
+                    b.HasOne("Frequencia.Nucleo.Persistencia.FuncionarioEntidade", null)
+                        .WithMany()
+                        .HasForeignKey("FuncionarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }
