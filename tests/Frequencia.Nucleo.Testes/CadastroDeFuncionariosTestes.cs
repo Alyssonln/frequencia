@@ -47,6 +47,30 @@ public sealed class CadastroDeFuncionariosTestes : IDisposable
     }
 
     [Fact]
+    public void Nome_nulo_e_recusado_como_dado_invalido()
+    {
+        using var ata = _banco.Abrir();
+
+        Assert.Throws<DadosInvalidosException>(() =>
+            ata.Funcionarios.Cadastrar(new DadosDoFuncionario(null!, null, new DateOnly(2026, 1, 1))));
+    }
+
+    [Fact]
+    public void Lista_vem_em_ordem_alfabetica_do_portugues()
+    {
+        using var ata = _banco.Abrir();
+        foreach (var nome in new[] { "Zé Carlos", "álvaro Pires", "Ágata Lima", "bruno Lima", "Ana Souza" })
+            ata.Funcionarios.Cadastrar(new DadosDoFuncionario(nome, null, new DateOnly(2026, 1, 1)));
+
+        Assert.Equal(
+            ["Ágata Lima", "álvaro Pires", "Ana Souza", "bruno Lima", "Zé Carlos"],
+            ata.Funcionarios.Listar().Select(f => f.Nome));
+        Assert.Equal(
+            ["Ágata Lima", "álvaro Pires", "Ana Souza", "bruno Lima", "Zé Carlos"],
+            ata.Funcionarios.ListarAtivosEm(new DateOnly(2026, 1, 1)).Select(f => f.Nome));
+    }
+
+    [Fact]
     public void Desligamento_nao_pode_ser_antes_da_admissao()
     {
         using var ata = _banco.Abrir();

@@ -17,8 +17,3 @@ internal sealed class BancoTemporario : IDisposable
         Directory.Delete(_pasta, recursive: true);
     }
 }
-
-internal sealed class RelogioFixo(DateOnly hoje) : IRelogio
-{
-    public DateOnly Hoje { get; set; } = hoje;
-}

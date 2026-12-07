@@ -5,11 +5,11 @@ namespace Frequencia.Nucleo.Persistencia;
 
 internal sealed class FrequenciaDbContext(DbContextOptions<FrequenciaDbContext> options) : DbContext(options)
 {
-    public DbSet<FuncionarioRegistro> Funcionarios => Set<FuncionarioRegistro>();
+    public DbSet<FuncionarioEntidade> Funcionarios => Set<FuncionarioEntidade>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<FuncionarioRegistro>(f =>
+        modelBuilder.Entity<FuncionarioEntidade>(f =>
         {
             f.ToTable("Funcionarios");
             f.Property(x => x.Nome).IsRequired();

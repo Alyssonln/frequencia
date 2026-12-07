@@ -1,6 +1,6 @@
 namespace Frequencia.Nucleo.Persistencia;
 
-internal sealed class FuncionarioRegistro
+internal sealed class FuncionarioEntidade
 {
     public int Id { get; set; }
     public string Nome { get; set; } = "";

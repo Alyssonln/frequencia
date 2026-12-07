@@ -30,10 +30,12 @@ _Evitar_: usar Folga para feriado — Folga é uma concessão individual do Empr
 
 **Dia extra**: um Dia trabalhado que o Empregador marcou como "a mais", fora do que o Funcionário normalmente trabalharia. Não é um Tipo de dia próprio; é uma marcação sobre o Dia trabalhado.
 
-**Admissão**: data a partir da qual um Funcionário passa a ter Dias em aberto.
+**Admissão**: primeiro dia em que o Funcionário pertence à empresa e passa a ter Dias em aberto.
 
-**Desligamento**: data a partir da qual um Funcionário deixa de ter Dias em aberto. Seus Registros de dia continuam guardados.
+**Desligamento**: último dia em que o Funcionário pertence à empresa. A partir do dia seguinte ele deixa de ter Dias em aberto. Seus Registros de dia continuam guardados.
 
 **Relatório mensal**: o PDF da Ata de frequência de um mês para todos os Funcionários: a grade do mês, o resumo por Funcionário e as Observações.
 
 **Ficha do funcionário**: o PDF de um mês para um único Funcionário: seus Registros de dia, o resumo e as linhas de assinatura do Empregador e do Funcionário.
+
+**Funcionário ativo** (numa data): Funcionário cuja Admissão é igual ou anterior à data e cujo Desligamento, se houver, é igual ou posterior a ela.

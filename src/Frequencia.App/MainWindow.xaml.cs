@@ -76,5 +76,11 @@ public partial class MainWindow : Window
         {
             Erro.Text = ex.Message;
         }
+        catch (FuncionarioNaoEncontradoException)
+        {
+            Erro.Text = "Este Funcionário não existe mais. A lista foi recarregada.";
+            Recarregar();
+            Novo();
+        }
     }
 }

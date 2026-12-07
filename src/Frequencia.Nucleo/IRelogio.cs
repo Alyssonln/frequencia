@@ -1,12 +1,14 @@
 namespace Frequencia.Nucleo;
 
-/// <summary>Fonte de "hoje" para o núcleo. Os testes injetam uma data fixa.</summary>
+/// <summary>Fonte de "agora" e "hoje" para o núcleo. Os testes injetam um valor fixo.</summary>
 public interface IRelogio
 {
-    DateOnly Hoje { get; }
+    DateTime Agora { get; }
+
+    DateOnly Hoje => DateOnly.FromDateTime(Agora);
 }
 
 public sealed class RelogioDoSistema : IRelogio
 {
-    public DateOnly Hoje => DateOnly.FromDateTime(DateTime.Now);
+    public DateTime Agora => DateTime.Now;
 }

@@ -20,7 +20,7 @@ namespace Frequencia.Nucleo.Persistencia.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.FuncionarioRegistro", b =>
+            modelBuilder.Entity("Frequencia.Nucleo.Persistencia.FuncionarioEntidade", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()

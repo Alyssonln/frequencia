@@ -29,7 +29,15 @@ public sealed class Ata : IDisposable
         if (pasta is not null) Directory.CreateDirectory(pasta);
 
         var db = FrequenciaDbContext.Criar(caminhoDoBanco);
-        db.Database.Migrate();
+        try
+        {
+            db.Database.Migrate();
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
         return new Ata(db, relogio);
     }
 
