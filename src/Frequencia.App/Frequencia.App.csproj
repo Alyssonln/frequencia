@@ -18,9 +18,18 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- A versão do instalador vem daqui: suba-a a cada Setup novo. -->
+    <Version>1.0.0</Version>
+    <!-- Sem o hash do commit na versão do produto, que vira o número da versão do Setup. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Ata de frequência</Product>
+    <AssemblyTitle>Ata de frequência</AssemblyTitle>
+  </PropertyGroup>
+
   <ItemGroup>
-    <!-- Preenchido localmente a partir do supabase.exemplo.json (fora do git); vai junto do .exe. -->
-    <None Include="supabase.json" Condition="Exists('supabase.json')" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Preenchido localmente a partir do supabase.exemplo.json (fora do git); vai junto do .exe e do Setup. -->
+    <None Include="supabase.json" Condition="Exists('supabase.json')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

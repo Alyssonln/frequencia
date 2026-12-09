@@ -1,0 +1,15 @@
+<Window x:Class="Frequencia.App.ConfiguracoesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configurações" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="16" Width="380">
+        <TextBlock Text="Backup" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <Button Content="Configurar backup…" Padding="10,4" Margin="0,0,0,6" Click="ConfigurarBackup_Click"/>
+        <Button Content="Restaurar backup…" Padding="10,4" Click="RestaurarBackup_Click"/>
+        <TextBlock TextWrapping="Wrap" Foreground="DimGray" FontSize="12" Margin="0,6,0,0"
+                   Text="Restaurar substitui os dados atuais pelos do backup escolhido. Antes, uma cópia do banco atual fica guardada, e no fim o programa reinicia."/>
+        <TextBlock x:Name="Mensagem" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        <Button Content="Fechar" Padding="14,4" Margin="0,12,0,0" HorizontalAlignment="Right" IsCancel="True"/>
+    </StackPanel>
+</Window>
