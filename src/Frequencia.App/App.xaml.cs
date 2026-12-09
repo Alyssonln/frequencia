@@ -11,6 +11,12 @@ public partial class App : Application
     private Ata? _ata;
     private readonly IRelogio _relogio = new RelogioDoSistema();
 
+    /// <summary>
+    /// Avisa o Setup que o programa está aberto (AppMutex do installer\AtaDeFrequencia.iss): o Setup pede para fechá-lo,
+    /// e fechar normalmente roda o backup ao fechar. O nome é o mesmo do .iss; não mude um sem o outro.
+    /// </summary>
+    private static readonly Mutex ProgramaAberto = new(false, "Frequencia.AtaDeFrequencia.Aberta");
+
     /// <summary>Banco na pasta de dados do usuário, nunca na pasta de instalação.</summary>
     public static string CaminhoDoBanco { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Frequencia", "frequencia.db");
@@ -18,6 +24,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        GC.KeepAlive(ProgramaAberto); // cria o mutex logo na abertura
         // Até a janela principal aparecer, fechar um diálogo não pode encerrar o programa.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var acesso = AcessoAoBackup.Padrao();
