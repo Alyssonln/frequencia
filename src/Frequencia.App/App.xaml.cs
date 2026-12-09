@@ -33,6 +33,7 @@ public partial class App : Application
         MainWindow = new MainWindow(_ata, new BackupDoPrograma(_ata, acesso));
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
+        MainWindow.Activate(); // depois da tela de boas-vindas, a janela principal vem para a frente
     }
 
     /// <summary>

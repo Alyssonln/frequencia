@@ -36,6 +36,9 @@ public static class Restauracao
         var conteudo = await armazenamento.BaixarAsync(backup.Nome, cancelamento);
         var temporario = caminhoDoBanco + ".restaurando";
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(caminhoDoBanco))!);
+        // Sobras de uma tentativa interrompida seriam aplicadas ao arquivo novo.
+        foreach (var sobra in BackupBaixado.ArquivosAuxiliares(temporario))
+            File.Delete(sobra);
         await File.WriteAllBytesAsync(temporario, conteudo, cancelamento);
         try
         {
@@ -85,15 +88,37 @@ public sealed class BackupBaixado
         string? copia = null;
         if (File.Exists(_caminhoDoBanco))
         {
+            LevarGravacoesPendentesParaOArquivo(_caminhoDoBanco);
             var pasta = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_caminhoDoBanco))!, Restauracao.PastaDasCopiasLocais);
             Directory.CreateDirectory(pasta);
             copia = Path.Combine(pasta,
                 $"frequencia-antes-da-restauracao-{relogio.Agora.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture)}.db");
             File.Copy(_caminhoDoBanco, copia, overwrite: true);
         }
-        // Um journal esquecido por um travamento seria aplicado ao banco restaurado e o desfaria.
-        File.Delete(_caminhoDoBanco + "-journal");
+        // Sobras de WAL ou journal do banco antigo seriam aplicadas ao banco restaurado e o desfariam.
+        foreach (var sobra in ArquivosAuxiliares(_caminhoDoBanco))
+            File.Delete(sobra);
         File.Move(_temporario, _caminhoDoBanco, overwrite: true);
         return copia;
+    }
+
+    /// <summary>Os arquivos que o SQLite cria ao lado do banco: WAL, índice do WAL e journal.</summary>
+    internal static string[] ArquivosAuxiliares(string caminhoDoBanco) =>
+        [caminhoDoBanco + "-wal", caminhoDoBanco + "-shm", caminhoDoBanco + "-journal"];
+
+    /// <summary>
+    /// Abre o banco uma vez para o SQLite aplicar o que ficou no -wal (ou desfazer um journal de um travamento), de modo
+    /// que o arquivo sozinho tenha tudo antes de virar cópia local.
+    /// </summary>
+    private static void LevarGravacoesPendentesParaOArquivo(string caminhoDoBanco)
+    {
+        if (!ArquivosAuxiliares(caminhoDoBanco).Any(File.Exists)) return;
+        using (var conexao = new SqliteConnection($"Data Source={caminhoDoBanco};Pooling=False"))
+        {
+            conexao.Open();
+            using var comando = conexao.CreateCommand();
+            comando.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            comando.ExecuteNonQuery();
+        }
     }
 }

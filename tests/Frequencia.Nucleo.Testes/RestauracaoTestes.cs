@@ -60,6 +60,51 @@ public sealed class RestauracaoTestes : IDisposable
         Assert.Equal(["Ana Souza", "Bruno Lima", "Carla Dias"], Nomes(copia));
     }
 
+    /// <summary>
+    /// Deixa o banco como um travamento deixaria: uma gravação (o Funcionário dado) só no -wal, ainda não levada
+    /// para o arquivo do banco.
+    /// </summary>
+    private static void SimularTravamentoComGravacaoSoNoWal(string caminhoDoBanco, string nome)
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var semAGravacao = caminhoDoBanco + ".antes";
+        File.Copy(caminhoDoBanco, semAGravacao);
+        using (var conexao = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={caminhoDoBanco};Pooling=False"))
+        {
+            conexao.Open();
+            var comando = conexao.CreateCommand();
+            comando.CommandText = "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; " +
+                                  "INSERT INTO Funcionarios (Nome, Admissao) VALUES ($nome, '2026-12-01');";
+            comando.Parameters.AddWithValue("$nome", nome);
+            comando.ExecuteNonQuery();
+            File.Copy(caminhoDoBanco + "-wal", caminhoDoBanco + "-wal.pendente");
+        }
+        File.Copy(semAGravacao, caminhoDoBanco, overwrite: true);
+        File.Move(caminhoDoBanco + "-wal.pendente", caminhoDoBanco + "-wal", overwrite: true);
+        File.Delete(caminhoDoBanco + "-shm");
+        File.Delete(semAGravacao);
+    }
+
+    [Fact]
+    public async Task Wal_esquecido_por_um_travamento_entra_na_copia_local_e_nao_se_mistura_ao_banco_restaurado()
+    {
+        using (var ata = _banco.Abrir())
+        {
+            ata.Funcionarios.Cadastrar(new DadosDoFuncionario("Ana Souza", "Vendedora", new DateOnly(2026, 12, 1)));
+            await ata.Backups.FazerAsync(_armazenamento);
+            ata.Funcionarios.Cadastrar(new DadosDoFuncionario("Bruno Lima", null, new DateOnly(2026, 12, 1)));
+        }
+        SimularTravamentoComGravacaoSoNoWal(_banco.Caminho, "Carla Dias");
+        var backup = Assert.Single(await Restauracao.ListarAsync(_armazenamento));
+
+        var copiaLocal = (await Restauracao.BaixarAsync(_armazenamento, backup, _banco.Caminho)).Substituir(_banco.Relogio);
+
+        using (var restaurada = _banco.Abrir())
+            Assert.Equal(["Ana Souza"], Nomes(restaurada));
+        using var copia = Ata.Abrir(copiaLocal!, _banco.Relogio);
+        Assert.Equal(["Ana Souza", "Bruno Lima", "Carla Dias"], Nomes(copia));
+    }
+
     [Fact]
     public async Task Banco_restaurado_tem_o_backup_escolhido_como_ultimo_sucesso_e_nada_pendente()
     {
