@@ -189,4 +189,4 @@ review), all visible in the issues.
 
 ## Autor
 
-Alysson Nunes · [GitHub](https://github.com/Alyssonln)
+Alysson Nunes · [LinkedIn](https://www.linkedin.com/in/alysson-nunes) · [GitHub](https://github.com/Alyssonln)
